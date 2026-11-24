@@ -17,7 +17,10 @@ import {
   inputBase,
   labelBase,
 } from "@/components/ui";
-import { ProductosLineaPedido } from "@/components/campo/productos-linea-pedido";
+import {
+  ProductosLineaPedido,
+  type CacheProductos,
+} from "@/components/campo/productos-linea-pedido";
 import { PedidosCargados } from "@/components/campo/pedidos-cargados";
 import { PendientesTareas } from "@/components/campo/pendientes-tareas";
 import { FacturasClientePedido } from "@/components/campo/facturas-cliente-pedido";
@@ -41,6 +44,27 @@ type Paso =
   | { k: "linea"; t: string; linea: LineaPedido }
   | { k: "revisar"; t: string };
 
+type BorradorPedido = {
+  dia: string;
+  cliente: { id: string; nombre: string };
+  items: Record<string, ItemPedido>;
+  entrega: string;
+  observaciones: string;
+  paso: number;
+  volverA: number | null;
+};
+
+/** Solo el del día: los precios y la fecha de entrega cambian. */
+function leerBorrador(clave: string, hoy: string): BorradorPedido | null {
+  try {
+    const b = JSON.parse(localStorage.getItem(clave) ?? "null") as BorradorPedido | null;
+    if (b?.dia === hoy && b.cliente?.id) return b;
+    localStorage.removeItem(clave);
+  } catch {
+    // Sin localStorage o borrador ilegible: se empieza de cero.
+  }
+  return null;
+}
 
 const chip =
   "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50";
@@ -50,7 +74,12 @@ export function PedidosPanel() {
   const { usuario } = usePanel();
   const hoy = fechaEnZonaIso(new Date());
   const manana = agregarDiasIso(hoy, 1);
-  const [pasoElegido, setPaso] = useState(0);
+  // Borrador en este dispositivo: si el navegador recarga o descarta la pestaña
+  // (al salir de la app o al actualizar la versión) no se pierde lo cargado.
+  const claveBorrador = `pedido-borrador:${usuario.id}`;
+  // La pantalla se monta recién con la sesión cargada: leerlo al iniciar no rompe la hidratación.
+  const [borrador] = useState(() => leerBorrador(claveBorrador, hoy));
+  const [pasoElegido, setPaso] = useState(() => borrador?.paso ?? 0);
   // Pestañas de productos según Categorías de la empresa; se piden una vez.
   const [lineas, setLineas] = useState<LineaPedidoTab[] | null>(null);
   const [errorLineas, setErrorLineas] = useState("");
@@ -62,7 +91,7 @@ export function PedidosPanel() {
     { k: "revisar", t: "Revisar" },
   ];
   const [cliente, setCliente] = useState<{ id: string; nombre: string } | null>(
-    null,
+    () => borrador?.cliente ?? null,
   );
   const [perfil, setPerfil] = useState<PerfilClientePedido | null>(null);
   // Inactivo o congelado, o inhabilitado por facturas vencidas: no se le carga el pedido.
@@ -71,15 +100,21 @@ export function PedidosPanel() {
   const paso = bloqueado ? 0 : Math.min(pasoElegido, pasos.length - 1);
   const [copiando, setCopiando] = useState(false);
   const [errorPerfil, setErrorPerfil] = useState("");
-  const [items, setItems] = useState<Record<string, ItemPedido>>({});
-  const [entrega, setEntrega] = useState(manana);
-  const [observaciones, setObservaciones] = useState("");
+  const [items, setItems] = useState<Record<string, ItemPedido>>(() => borrador?.items ?? {});
+  const [entrega, setEntrega] = useState(() =>
+    borrador && borrador.entrega > hoy ? borrador.entrega : manana,
+  );
+  const [observaciones, setObservaciones] = useState(() => borrador?.observaciones ?? "");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const [pedido, setPedido] = useState<PedidoDetalle | null>(null);
   const [versionLista, setVersionLista] = useState(0);
   const refrescarLista = useCallback(() => setVersionLista((v) => v + 1), []);
   const pasosRef = useRef<HTMLElement>(null);
+  // Productos ya vistos: ir y volver entre pestañas no los pide de nuevo; salir de Pedidos los descarta.
+  const [cacheProductos] = useState<CacheProductos>(() => new Map());
+  // Pestaña de la que se saltó hacia atrás: «Siguiente» vuelve ahí y no paso a paso.
+  const [volverA, setVolverA] = useState<number | null>(() => borrador?.volverA ?? null);
 
   // La pestaña activa queda centrada para no perderla al avanzar.
   useEffect(() => {
@@ -133,8 +168,27 @@ export function PedidosPanel() {
     pasos.findIndex((p) => p.k === "linea" && p.linea === linea);
   const ultimo = paso === pasos.length - 1;
 
-  // Pestaña de la que se saltó hacia atrás: «Siguiente» vuelve ahí y no paso a paso.
-  const [volverA, setVolverA] = useState<number | null>(null);
+
+  useEffect(() => {
+    try {
+      if (pedido || !cliente) localStorage.removeItem(claveBorrador);
+      else
+        localStorage.setItem(
+          claveBorrador,
+          JSON.stringify({
+            dia: hoy,
+            cliente,
+            items,
+            entrega,
+            observaciones,
+            paso: pasoElegido,
+            volverA,
+          } satisfies BorradorPedido),
+        );
+    } catch {
+      // Cuota llena o modo privado: se sigue sin borrador.
+    }
+  }, [claveBorrador, hoy, pedido, cliente, items, entrega, observaciones, pasoElegido, volverA]);
 
   function ir(i: number) {
     setPaso(Math.max(0, Math.min(pasos.length - 1, i)));
@@ -488,6 +542,7 @@ export function PedidosPanel() {
             linea={actual.linea}
             nombreLinea={actual.t}
             items={items}
+            cache={cacheProductos}
             onCantidad={(p, n) => cantidad(actual.linea, p, n)}
           />
         ) : null}

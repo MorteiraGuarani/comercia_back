@@ -22,6 +22,12 @@ const suscribirEscritorio = (avisar: () => void) => {
   return () => media.removeEventListener("change", avisar);
 };
 
+/** Páginas ya traídas, por URL: las guarda la pantalla de Pedidos mientras está abierta. */
+export type CacheProductos = Map<string, RespuestaPaginada<ProductoPedido>>;
+
+const urlProductos = (q: Record<string, string>) =>
+  `/pedidos/productos?${new URLSearchParams(q)}`;
+
 /** Productos de una línea con búsqueda y paginación del servidor. */
 export function ProductosLineaPedido({
   cardCode,
@@ -29,7 +35,9 @@ export function ProductosLineaPedido({
   nombreLinea,
   items,
   onCantidad,
+  cache,
 }: {
+  cache: CacheProductos;
   cardCode: string;
   linea: LineaPedido;
   nombreLinea: string;
@@ -41,7 +49,7 @@ export function ProductosLineaPedido({
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(7);
   const [datos, setDatos] = useState<RespuestaPaginada<ProductoPedido> | null>(
-    null,
+    () => cache.get(urlProductos({ cardCode, linea, page: "1", limit: "7" })) ?? null,
   );
   const [error, setError] = useState("");
   const [intento, setIntento] = useState(0);
@@ -67,17 +75,20 @@ export function ProductosLineaPedido({
   useEffect(() => {
     if (escritorio) return; // en escritorio busca el SelectorPaginado
     const control = new AbortController();
-    const query = new URLSearchParams({
+    const url = urlProductos({
       cardCode,
       linea,
       page: String(page),
       limit: String(limit),
       ...(buscar ? { buscar } : {}),
     });
-    apiFetch<RespuestaPaginada<ProductoPedido>>(`/pedidos/productos?${query}`, {
-      signal: control.signal,
-    })
+    const guardada = intento ? undefined : cache.get(url); // «Reintentar» siempre va al servidor
+    (guardada
+      ? Promise.resolve(guardada)
+      : apiFetch<RespuestaPaginada<ProductoPedido>>(url, { signal: control.signal })
+    )
       .then((r) => {
+        if (!guardada) cache.set(url, r);
         setDatos(r);
         setFijados(
           Object.values(itemsRef.current).filter((i) => i.linea === linea),
@@ -91,7 +102,7 @@ export function ProductosLineaPedido({
           );
       });
     return () => control.abort();
-  }, [escritorio, cardCode, linea, buscar, page, limit, intento]);
+  }, [cache, escritorio, cardCode, linea, buscar, page, limit, intento]);
 
   const cargados = Object.values(items).filter((i) => i.linea === linea);
   const consulta = buscar.toLowerCase();
