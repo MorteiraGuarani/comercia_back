@@ -1,6 +1,7 @@
 "use client";
 
 import { SkeletonFilas } from "@/components/skeleton";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { BotonCopiar } from "@/components/boton-copiar";
@@ -20,7 +21,7 @@ import { useListaCampo } from "@/hooks/use-lista-campo";
 import type { EstadoPedido, PedidoResumen } from "@/types/pedido";
 import type { PeriodoFiltro } from "@/types/periodo-filtro";
 import { fechaEnZonaIso, horaOFechaCorta } from "@/utils/fechas";
-import { periodosPedidos, rangoPeriodoInicio } from "@/utils/periodo-inicio";
+import { periodoDeRango, periodosPedidos, rangoPeriodoInicio } from "@/utils/periodo-inicio";
 import { ESTADOS_PEDIDO, guaranies } from "@/utils/pedidos";
 
 function EstadoChip({ pedido }: { pedido: PedidoResumen }) {
@@ -59,8 +60,10 @@ export function PedidosCargados({
   onCopiar: (pedido: PedidoResumen) => void;
 }) {
   const hoy = fechaEnZonaIso(new Date());
+  const url = useSearchParams();
+  // Desde una tarjeta de Inicio llega su período (?desde=&hasta=); si no, Hoy.
   const [periodo, setPeriodo] = useState<PeriodoFiltro>(
-    () => periodosPedidos(hoy)[1],
+    () => periodoDeRango(url.get("desde"), url.get("hasta"), hoy) ?? periodosPedidos(hoy)[1],
   );
   const [estado, setEstado] = useState<EstadoPedido | "">("");
   const [abierto, setAbierto] = useState<PedidoResumen | null>(null);

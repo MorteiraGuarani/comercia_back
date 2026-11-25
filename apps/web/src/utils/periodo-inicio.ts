@@ -1,5 +1,5 @@
 import type { PeriodoFiltro } from "@/types/periodo-filtro";
-import { agregarDiasIso } from "./fechas";
+import { agregarDiasIso, textoRangoFechas } from "./fechas";
 
 /** Rangos compartidos por Inicio, Mi Ruta, Presentismo y Tareas. */
 export function periodosDesdeHoy(hoy: string): PeriodoFiltro[] {
@@ -23,6 +23,28 @@ export function periodosInventario(hoy: string): PeriodoFiltro[] {
 export function periodosPedidos(hoy: string): PeriodoFiltro[] {
   const [h, a] = periodosDesdeHoy(hoy);
   return [a, h];
+}
+
+/**
+ * Período de un rango que llega por la URL (las tarjetas de Inicio): el preset
+ * con esos días si existe, si no un rango propio. null si las fechas no sirven.
+ */
+export function periodoDeRango(
+  desde: string | null,
+  hasta: string | null,
+  hoy: string,
+): PeriodoFiltro | null {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  if (!desde || !hasta || !dia.test(desde) || !dia.test(hasta) || desde > hasta) return null;
+  return (
+    periodosDesdeHoy(hoy).find((p) => p.fechaInicio === desde && p.fechaFin === hasta) ?? {
+      clave: desde === hasta ? "personalizado" : "rango",
+      etiqueta: textoRangoFechas(desde, hasta),
+      fecha: desde === hasta ? desde : undefined,
+      fechaInicio: desde,
+      fechaFin: hasta,
+    }
+  );
 }
 
 export function periodoInicioHoy(hoy: string): PeriodoFiltro {

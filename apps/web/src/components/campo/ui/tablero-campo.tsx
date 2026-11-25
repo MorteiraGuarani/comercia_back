@@ -130,7 +130,7 @@ export function TarjetaIndicador({
     </>
   );
   return href && !disabled ? (
-    <Link href={href} aria-label={etiqueta} className={clase}>
+    <Link href={href} onClick={onClick} aria-label={etiqueta} className={clase}>
       {contenido}
     </Link>
   ) : (

@@ -31,6 +31,8 @@ import {
   CopiarPedidoDto,
   CrearPedidoDto,
   EditarDocumentoDto,
+  ClientesResumenPedidosDto,
+  ResumenPedidosDto,
 } from './dto/pedido.dto';
 import { PedidosService } from './pedidos.service';
 
@@ -114,6 +116,27 @@ export class PedidosController {
     @Query() query: BuscarProductosPedidoDto,
   ) {
     return this.servicio.productos(req.usuarioId, query);
+  }
+
+  @Get('resumen')
+  @ApiOperation({
+    summary:
+      'Avance del período para Inicio: pedidos, monto y clientes de su jornada con pedido',
+  })
+  resumen(@Req() req: RequestConUsuario, @Query() query: ResumenPedidosDto) {
+    return this.servicio.resumen(req.usuarioId, query);
+  }
+
+  @Get('resumen/clientes')
+  @ApiOperation({
+    summary:
+      'Clientes de su jornada con pedido en el período (con cuántos y el monto) o sin pedido, paginados',
+  })
+  clientesResumen(
+    @Req() req: RequestConUsuario,
+    @Query() query: ClientesResumenPedidosDto,
+  ) {
+    return this.servicio.clientesResumen(req.usuarioId, query);
   }
 
   @Get()

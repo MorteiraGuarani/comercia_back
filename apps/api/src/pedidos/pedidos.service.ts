@@ -8,7 +8,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
+import { condicionAgenda } from '../campo/utils/agenda-sql';
 import { PrismaService } from '../prisma/prisma.service';
 import { rangoPaginacion, respuestaPaginada } from '../common/utils/paginacion';
 import { esErrorDuplicado } from '../common/utils/error-prisma';
@@ -23,7 +24,13 @@ import type {
   BuscarProductosPedidoDto,
   CrearPedidoDto,
   EditarDocumentoDto,
+  ClientesResumenPedidosDto,
+  ResumenPedidosDto,
 } from './dto/pedido.dto';
+import type {
+  ClienteResumenPedidos,
+  ResumenPedidos,
+} from './interfaces/resumen-pedidos.interface';
 import type {
   ClientePedido,
   PerfilClientePedido,
@@ -77,6 +84,10 @@ const clienteActivo = (c: {
   validFor: string | null;
   frozenFor: string | null;
 }) => c.validFor !== 'N' && c.frozenFor !== 'Y';
+
+// Paraguay es UTC-3 todo el año.
+const inicioDia = (dia: string) => new Date(`${dia}T00:00:00-03:00`);
+const finDia = (dia: string) => new Date(inicioDia(dia).getTime() + 86_400_000);
 
 const DIAS_VISITA = [
   ['QryLunes', 'Lunes'],
@@ -394,7 +405,7 @@ export class PedidosService {
     const subordinados = ids.length
       ? await this.prisma.usuario.findMany({
           where: { id: { in: ids } },
-          select: SELECT_VENTA,
+          select: { ...SELECT_VENTA, id: true },
           orderBy: { id: 'asc' },
         })
       : [];
@@ -1235,10 +1246,138 @@ export class PedidosService {
   }
 
   /** Pedidos cargados por el usuario, del más reciente al más viejo. */
+  /**
+   * Avance de ventas para Inicio: pedidos y monto del período cargados por él
+   * y su cadena, y cuántos clientes activos de esa cartera ya pidieron.
+   */
+  async resumen(
+    usuarioId: number,
+    query: ResumenPedidosDto,
+  ): Promise<ResumenPedidos> {
+    const alcance = await this.alcanceVentas(usuarioId, query);
+    const [totales, clientes] = await Promise.all([
+      this.prisma.pedido.aggregate({
+        where: alcance.pedidos,
+        _count: true,
+        _sum: { total: true },
+      }),
+      // Un grupo por cliente: acotado por los locales de la jornada.
+      this.prisma.pedido.groupBy({
+        by: ['cardCode'],
+        where: alcance.pedidosJornada,
+      }),
+    ]);
+    return {
+      pedidos: totales._count,
+      monto: Number(totales._sum.total ?? 0),
+      clientesConPedido: clientes.length,
+      clientesJornada: alcance.jornada.length,
+    };
+  }
+
+  /**
+   * Detalle de la tarjeta Clientes de Inicio, sobre los locales de su jornada:
+   * los que pidieron en el período (el más reciente primero, con cuánto) o los que no.
+   */
+  async clientesResumen(usuarioId: number, query: ClientesResumenPedidosDto) {
+    const alcance = await this.alcanceVentas(usuarioId, query);
+    const { skip, take, page, limit } = rangoPaginacion(query);
+    // Un grupo por cliente: acotado por los locales de la jornada.
+    const grupos = await this.prisma.pedido.groupBy({
+      by: ['cardCode'],
+      where: alcance.pedidosJornada,
+      _count: { _all: true },
+      _sum: { total: true },
+      _max: { createdAt: true, clienteNombre: true },
+    });
+    if (query.con === 'si') {
+      const items = grupos
+        .sort(
+          (a, b) =>
+            (b._max.createdAt?.getTime() ?? 0) -
+            (a._max.createdAt?.getTime() ?? 0),
+        )
+        .slice(skip, skip + take)
+        .map<ClienteResumenPedidos>((g) => ({
+          cardCode: g.cardCode,
+          nombre: g._max.clienteNombre?.trim() || g.cardCode,
+          pedidos: g._count._all,
+          monto: Number(g._sum.total ?? 0),
+          ultimo: g._max.createdAt?.toISOString() ?? null,
+        }));
+      return respuestaPaginada(items, grupos.length, page, limit);
+    }
+    const conPedido = new Set(grupos.map((g) => g.cardCode));
+    const sinPedido = alcance.jornada.filter((c) => !conPedido.has(c));
+    const filas = await this.prisma.socioNegocio.findMany({
+      where: { empresaId: alcance.empresaId, CardCode: { in: sinPedido } },
+      select: { CardCode: true, CardName: true },
+      orderBy: [{ CardName: 'asc' }, { CardCode: 'asc' }],
+      skip,
+      take,
+    });
+    // La agenda ya cruza con tbl_ocrd: cada local sin pedido es una fila.
+    const total = sinPedido.length;
+    return respuestaPaginada<ClienteResumenPedidos>(
+      filas.map((f) => ({
+        cardCode: f.CardCode,
+        nombre: nombreLocal(f),
+        pedidos: 0,
+        monto: 0,
+        ultimo: null,
+      })),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  /**
+   * Pedidos del período de él y su cadena, y los locales (CardCode) de su
+   * jornada en esas fechas: los mismos que su Itinerario (agenda de campo).
+   */
+  private async alcanceVentas(
+    usuarioId: number,
+    periodo: { desde: string; hasta: string },
+  ) {
+    const u = await this.usuarioSap(usuarioId);
+    const [cartera, conRol] = await Promise.all([
+      this.cartera(u),
+      this.prisma.usuario.findUnique({
+        where: { id: u.id },
+        select: { rol: { select: { equipoCampoId: true } } },
+      }),
+    ]);
+    // Un local por fila: acotado por el tamaño de su itinerario.
+    const locales = await this.prisma.$queryRaw<{ CardCode: string }[]>(
+      Prisma.sql`SELECT DISTINCT l."CardCode" FROM campo_asignaciones a
+        JOIN tbl_ocrd l ON l.empresa_id = a.empresa_id AND l."CardCode" = a."CardCode"
+        WHERE ${condicionAgenda(
+          u.empresaId,
+          u.id,
+          periodo.desde,
+          periodo.hasta,
+          conRol?.rol?.equipoCampoId ?? null,
+          // Su cadena: la misma que hereda su Itinerario.
+          cartera.slice(1).map((v) => v.id),
+        )}`,
+    );
+    const jornada = locales.map((l) => l.CardCode);
+    const pedidos = {
+      empresaId: u.empresaId,
+      usuarioId: { in: cartera.map((v) => v.id) },
+      createdAt: { gte: inicioDia(periodo.desde), lt: finDia(periodo.hasta) },
+    } satisfies Prisma.PedidoWhereInput;
+    return {
+      empresaId: u.empresaId,
+      pedidos,
+      pedidosJornada: { ...pedidos, cardCode: { in: jornada } },
+      jornada,
+    };
+  }
+
   async listar(usuarioId: number, query: ConsultaPedidosDto) {
     const empresaId = await this.empresaDe(usuarioId);
-    // Paraguay es UTC-3 todo el año.
-    const inicioDia = (dia: string) => new Date(`${dia}T00:00:00-03:00`);
     const where = {
       empresaId,
       usuarioId,
@@ -1247,11 +1386,7 @@ export class PedidosService {
         ? {
             createdAt: {
               ...(query.desde ? { gte: inicioDia(query.desde) } : {}),
-              ...(query.hasta
-                ? {
-                    lt: new Date(inicioDia(query.hasta).getTime() + 86_400_000),
-                  }
-                : {}),
+              ...(query.hasta ? { lt: finDia(query.hasta) } : {}),
             },
           }
         : {}),

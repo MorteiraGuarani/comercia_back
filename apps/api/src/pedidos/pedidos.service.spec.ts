@@ -170,8 +170,18 @@ describe('PedidosService con organigrama', () => {
         if (nivel === 8) return Promise.resolve([{ id: 9 }]);
         if (nivel !== undefined) return Promise.resolve([]);
         return Promise.resolve([
-          { ERP_CodUsuarioSap: '220', ERP_CanalVenta: '1', ERP_Sucursal: 3 },
-          { ERP_CodUsuarioSap: '330', ERP_CanalVenta: '2', ERP_Sucursal: 3 },
+          {
+            id: 8,
+            ERP_CodUsuarioSap: '220',
+            ERP_CanalVenta: '1',
+            ERP_Sucursal: 3,
+          },
+          {
+            id: 9,
+            ERP_CodUsuarioSap: '330',
+            ERP_CanalVenta: '2',
+            ERP_Sucursal: 3,
+          },
         ]);
       },
     ),
@@ -195,12 +205,101 @@ describe('PedidosService con organigrama', () => {
     },
     productoPrecio: { findMany: jest.fn().mockResolvedValue([]) },
     almacen: { findMany: jest.fn().mockResolvedValue([]) },
+    // Locales de su jornada en el período (agenda de Itinerario).
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValue([
+        { CardCode: 'C0001' },
+        { CardCode: 'C0002' },
+        { CardCode: 'C0003' },
+      ]),
+    pedido: {
+      aggregate: jest
+        .fn()
+        .mockResolvedValue({ _count: 3, _sum: { total: '150000.000000' } }),
+      groupBy: jest
+        .fn()
+        .mockResolvedValue([{ cardCode: 'C0001' }, { cardCode: 'C0002' }]),
+    },
   };
   const servicio = new PedidosService(
     prisma as unknown as PrismaService,
     { get: () => undefined } as unknown as ConfigService,
     sinServiceLayer,
   );
+
+  it('resume los pedidos del período de toda su cadena y los clientes de su jornada', async () => {
+    await expect(
+      servicio.resumen(7, { desde: '2026-11-01', hasta: '2026-11-25' }),
+    ).resolves.toEqual({
+      pedidos: 3,
+      monto: 150000,
+      clientesConPedido: 2,
+      clientesJornada: 3,
+    });
+    const where = {
+      empresaId: 2,
+      usuarioId: { in: [7, 8, 9] },
+      // Días de Asunción (UTC-3), el último incluido.
+      createdAt: {
+        gte: new Date('2026-11-01T03:00:00Z'),
+        lt: new Date('2026-11-26T03:00:00Z'),
+      },
+    };
+    expect(prisma.pedido.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
+    // Clientes: solo los locales de su jornada (agenda de Itinerario).
+    expect(prisma.pedido.groupBy).toHaveBeenCalledWith({
+      by: ['cardCode'],
+      where: { ...where, cardCode: { in: ['C0001', 'C0002', 'C0003'] } },
+    });
+  });
+
+  it('detalla los clientes de su jornada con pedido (el más reciente primero) y sin pedido', async () => {
+    const periodo = { desde: '2026-11-01', hasta: '2026-11-25' };
+    const grupo = (cardCode: string, nombre: string, dia: string) => ({
+      cardCode,
+      _count: { _all: 2 },
+      _sum: { total: '5000.000000' },
+      _max: { createdAt: new Date(`${dia}T12:00:00Z`), clienteNombre: nombre },
+    });
+    prisma.pedido.groupBy.mockResolvedValueOnce([
+      grupo('C0001', 'Viejo', '2026-11-20'),
+      grupo('C0002', 'Nuevo', '2026-11-24'),
+    ]);
+    const con = await servicio.clientesResumen(7, { ...periodo, con: 'si' });
+    expect(con.total).toBe(2);
+    expect(con.items[0]).toEqual({
+      cardCode: 'C0002',
+      nombre: 'Nuevo',
+      pedidos: 2,
+      monto: 5000,
+      ultimo: '2026-11-24T12:00:00.000Z',
+    });
+
+    prisma.pedido.groupBy.mockResolvedValueOnce([
+      grupo('C0002', 'Nuevo', '2026-11-24'),
+    ]);
+    prisma.socioNegocio.findMany.mockResolvedValueOnce([
+      { CardCode: 'C0001', CardName: 'Sin pedido' },
+      { CardCode: 'C0003', CardName: 'Otro sin pedido' },
+    ]);
+    const sin = await servicio.clientesResumen(7, { ...periodo, con: 'no' });
+    expect(sin.total).toBe(2);
+    expect(sin.items[0]).toEqual({
+      cardCode: 'C0001',
+      nombre: 'Sin pedido',
+      pedidos: 0,
+      monto: 0,
+      ultimo: null,
+    });
+    expect(prisma.socioNegocio.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { empresaId: 2, CardCode: { in: ['C0001', 'C0003'] } },
+      }),
+    );
+  });
 
   it('ve los clientes de toda su cadena y los artículos del canal del vendedor del cliente', async () => {
     await servicio.clientes(7, {});

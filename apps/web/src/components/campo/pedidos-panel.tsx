@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton, SkeletonFilas } from "@/components/skeleton";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { enviarAccionTarea } from "@/lib/pendientes-tareas";
@@ -37,7 +38,7 @@ import type {
   ProductoPedido,
 } from "@/types/pedido";
 import { agregarDiasIso, fechaEnZonaIso, formatoDiaLargo } from "@/utils/fechas";
-import { ESTADOS_PEDIDO, guaranies, LINEA_OTROS } from "@/utils/pedidos";
+import { claveBorradorPedido, ESTADOS_PEDIDO, guaranies, LINEA_OTROS } from "@/utils/pedidos";
 
 type Paso =
   | { k: "cliente"; t: string }
@@ -76,10 +77,33 @@ export function PedidosPanel() {
   const manana = agregarDiasIso(hoy, 1);
   // Borrador en este dispositivo: si el navegador recarga o descarta la pestaña
   // (al salir de la app o al actualizar la versión) no se pierde lo cargado.
-  const claveBorrador = `pedido-borrador:${usuario.id}`;
+  const claveBorrador = claveBorradorPedido(usuario.id);
   // La pantalla se monta recién con la sesión cargada: leerlo al iniciar no rompe la hidratación.
-  const [borrador] = useState(() => leerBorrador(claveBorrador, hoy));
-  const [pasoElegido, setPaso] = useState(() => borrador?.paso ?? 0);
+  const [guardado] = useState(() => leerBorrador(claveBorrador, hoy));
+  // Desde Inicio (tarjeta Clientes) llega ?cliente=: se abre con ese cliente y se
+  // verifica igual que al elegirlo (perfil y crédito en SAP). Un borrador con
+  // productos de otro cliente no se pisa. (La tarjeta Pedidos ya borró el borrador.)
+  const url = useSearchParams();
+  const [desdeInicio] = useState(() => {
+    const id = url.get("cliente");
+    if (!id) return null;
+    const ocupado =
+      guardado !== null && guardado.cliente.id !== id && Object.keys(guardado.items).length > 0;
+    return { cliente: { id, nombre: url.get("nombre") || id }, ocupado };
+  });
+  const elegidoEnInicio = desdeInicio && !desdeInicio.ocupado ? desdeInicio.cliente : null;
+  const borrador = elegidoEnInicio && elegidoEnInicio.id !== guardado?.cliente.id ? null : guardado;
+  useEffect(() => {
+    if (!desdeInicio) return;
+    // Sin ?cliente= en la URL: recargar no lo vuelve a elegir.
+    window.history.replaceState(null, "", window.location.pathname);
+    if (desdeInicio.ocupado)
+      mostrarToast(
+        "alerta",
+        `Tenés un pedido sin terminar de ${guardado?.cliente.nombre}: guardalo o borralo para cargarle a ${desdeInicio.cliente.nombre}`,
+      );
+  }, [desdeInicio, guardado]);
+  const [pasoElegido, setPaso] = useState(() => (elegidoEnInicio ? 0 : (borrador?.paso ?? 0)));
   // Pestañas de productos según Categorías de la empresa; se piden una vez.
   const [lineas, setLineas] = useState<LineaPedidoTab[] | null>(null);
   const [errorLineas, setErrorLineas] = useState("");
@@ -91,7 +115,7 @@ export function PedidosPanel() {
     { k: "revisar", t: "Revisar" },
   ];
   const [cliente, setCliente] = useState<{ id: string; nombre: string } | null>(
-    () => borrador?.cliente ?? null,
+    () => elegidoEnInicio ?? borrador?.cliente ?? null,
   );
   const [perfil, setPerfil] = useState<PerfilClientePedido | null>(null);
   // Inactivo o congelado, o inhabilitado por facturas vencidas: no se le carga el pedido.

@@ -18,6 +18,9 @@ export function puedeUsarPedidos(u: { esAdminTi: boolean; nombreLogin: string })
   return u.esAdminTi || USUARIOS_PRUEBA_PEDIDOS.has(u.nombreLogin.toLowerCase());
 }
 
+/** Clave del pedido en curso guardado en el dispositivo (uno por usuario). */
+export const claveBorradorPedido = (usuarioId: number) => `pedido-borrador:${usuarioId}`;
+
 export function guaranies(valor: number): string {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
 }

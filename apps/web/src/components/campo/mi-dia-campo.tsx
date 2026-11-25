@@ -37,6 +37,7 @@ import {
 import { SelectorPeriodoInicio } from "./ui/periodo-inicio";
 import { SaludoRuta } from "./ui/saludo-ruta";
 import { JornadasPropias } from "./jornadas-propias";
+import { ClientesPedidos } from "./clientes-pedidos";
 import { pct, resumenMiDia } from "@/utils/hoy-en-campo";
 import { tareaCumplidaEnVisita } from "@/utils/tareas-campo";
 import { hayTareasAsignadas } from "@/lib/disponibilidad-tareas";
@@ -49,6 +50,8 @@ import type {
 } from "@/types/campo";
 import type { RespuestaPaginada } from "@/types/paginacion";
 import type { PeriodoFiltro } from "@/types/periodo-filtro";
+import type { ResumenPedidos } from "@/types/pedido";
+import { claveBorradorPedido, guaranies } from "@/utils/pedidos";
 
 // Inicio del repositor o impulsador: los mismos indicadores del supervisor,
 // pero solo con su propio día (ruta, presentismo, tareas y novedades).
@@ -66,6 +69,8 @@ interface DatosMiDia {
   novedadesAbiertas: number | null;
   primeraNovedad: string | null;
   avisos: AvisoRecibidoItem[] | null;
+  /** null sin la página Pedidos o si la consulta falló. */
+  pedidos: ResumenPedidos | null;
   actualizado: string;
 }
 
@@ -89,10 +94,27 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
   const rutaTareas = rutaRuta;
   const rutaNovedades = pagina("novedades") ? "/panel/mi-jornada/novedades" : null;
   const rutaAvisos = pagina("avisos") ? "/panel/mi-jornada/avisos" : null;
+  // También para el supervisor: sus números suman la cartera de su equipo.
+  const rutaPedidos = modulos.some(
+    (m) => m.ruta === "mi-jornada" && m.paginas.some((p) => p.ruta === "pedidos"),
+  )
+    ? "/panel/mi-jornada/pedidos"
+    : null;
   const hoy = fechaEnZonaIso(new Date());
   const [periodo, setPeriodo] = useState<PeriodoFiltro>(() => periodoInicioHoy(hoy));
   const consulta = consultaPeriodoInicio(periodo, hoy);
   const rango = rangoPeriodoInicio(periodo, hoy);
+  const { desde, hasta } = rango;
+  // La lista de Pedidos abre con el mismo período que muestran las tarjetas.
+  const hrefPedidos = `${rutaPedidos}?desde=${desde}&hasta=${hasta}`;
+  // Y abre limpia, como la X del cliente: descarta el pedido en curso del dispositivo.
+  const limpiarPedidoEnCurso = () => {
+    try {
+      localStorage.removeItem(claveBorradorPedido(usuario.id));
+    } catch {
+      // Sin localStorage no hay borrador que borrar.
+    }
+  };
   const cuando = cuandoPeriodoInicio(periodo);
 
   const [revision, setRevision] = useState(0);
@@ -108,6 +130,8 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
   const [error, setError] = useState("");
   // Presentismo abre "Tus jornadas" (visitas del período por día) en vez de ir a Itinerario.
   const [verJornadas, setVerJornadas] = useState(false);
+  // La tarjeta Clientes abre su detalle acá, sin salir de Inicio.
+  const [verClientes, setVerClientes] = useState(false);
   const cargando = terminada !== claveCarga;
   const actualizar = () => setRevision((n) => n + 1);
 
@@ -116,7 +140,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
     const opciones = { signal: controller.signal };
     const fecha = fechaEnZonaIso(new Date());
     async function cargar() {
-      const [agenda, abiertas, novedades, avisos, hayTareas] = await Promise.all([
+      const [agenda, abiertas, novedades, avisos, hayTareas, pedidos] = await Promise.all([
         apiFetch<RespuestaPaginada<AgendaCampo>>(`/campo/jornada?${consulta}&page=1&limit=50`, opciones),
         visitasAbiertas(opciones),
         rutaNovedades
@@ -127,6 +151,9 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
           : Promise.resolve(null),
         rutaTareas && consulta !== `fecha=${hoy}`
           ? hayTareasAsignadas(consulta, controller.signal).catch(() => null)
+          : Promise.resolve(null),
+        rutaPedidos
+          ? apiFetch<ResumenPedidos>(`/pedidos/resumen?desde=${desde}&hasta=${hasta}`, opciones).catch(() => null)
           : Promise.resolve(null),
       ]);
       const [abierta = null, ...otrasAbiertas] = abiertas;
@@ -150,6 +177,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
         novedadesAbiertas: novedades ? novedades.counts.abierta : null,
         primeraNovedad: novedades?.items[0]?.titulo ?? null,
         avisos: avisos?.items ?? null,
+        pedidos,
         actualizado: new Date().toISOString(),
       });
       setError("");
@@ -163,7 +191,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
         if (!controller.signal.aborted) setTerminada(claveCarga);
       });
     return () => controller.abort();
-  }, [revision, rutaNovedades, rutaAvisos, rutaTareas, consulta, hoy, claveCarga]);
+  }, [revision, rutaNovedades, rutaAvisos, rutaTareas, rutaPedidos, consulta, desde, hasta, hoy, claveCarga]);
 
   // Se actualiza solo cada 5 minutos mientras la pestaña está visible.
   useEffect(() => {
@@ -245,7 +273,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                 <AyudaApp />
               </div>
             </div>
-            <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+            <div className={`grid min-w-0 grid-cols-2 gap-2.5 lg:gap-3 ${rutaPedidos ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
               <TarjetaIndicador
                 letra="A"
                 nombre="Presentismo"
@@ -357,6 +385,70 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                     )
                   }
               />
+              {rutaPedidos ? (
+                <>
+                  <TarjetaIndicador
+                    letra="E"
+                    nombre="Pedidos"
+                    etiqueta="Ir a Pedidos"
+                    href={hrefPedidos}
+                    onClick={limpiarPedidoEnCurso}
+                    tono={datos.pedidos?.pedidos ? "ok" : "info"}
+                    valor={datos.pedidos?.pedidos ?? "—"}
+                    nota={
+                      datos.pedidos ? (
+                        <>
+                          <b className="text-foreground">{guaranies(datos.pedidos.monto)}</b> vendidos
+                        </>
+                      ) : (
+                        "No se pudo consultar"
+                      )
+                    }
+                  />
+                  <TarjetaIndicador
+                    letra="F"
+                    nombre="Clientes"
+                    etiqueta="Ver tus clientes"
+                    onClick={() => setVerClientes(true)}
+                    disabled={!datos.pedidos}
+                    tono={datos.pedidos?.clientesConPedido ? "ok" : "info"}
+                    valor={
+                      datos.pedidos ? (
+                        <>
+                          {pct(datos.pedidos.clientesConPedido, datos.pedidos.clientesJornada)}
+                          <small className="text-base font-semibold text-muted">%</small>
+                        </>
+                      ) : (
+                        "—"
+                      )
+                    }
+                    barra={
+                      <BarraSegmentos
+                        total={datos.pedidos?.clientesJornada ?? 0}
+                        segmentos={[
+                          {
+                            valor: datos.pedidos?.clientesConPedido ?? 0,
+                            clase: "bg-emerald-600 dark:bg-emerald-500",
+                            etiqueta: "con pedido",
+                          },
+                        ]}
+                      />
+                    }
+                    nota={
+                      datos.pedidos ? (
+                        <>
+                          <b className="text-foreground">
+                            {datos.pedidos.clientesConPedido} de {datos.pedidos.clientesJornada}
+                          </b>{" "}
+                          de tu jornada con pedido
+                        </>
+                      ) : (
+                        "No se pudo consultar"
+                      )
+                    }
+                  />
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -499,6 +591,16 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
       )}
       {verJornadas && datos ? (
         <JornadasPropias agenda={agenda} cuando={cuando} cerrar={() => setVerJornadas(false)} />
+      ) : null}
+      {verClientes && datos?.pedidos && rutaPedidos ? (
+        <ClientesPedidos
+          rutaPedidos={rutaPedidos}
+          resumen={datos.pedidos}
+          desde={desde}
+          hasta={hasta}
+          cuando={cuando}
+          cerrar={() => setVerClientes(false)}
+        />
       ) : null}
     </section>
   );

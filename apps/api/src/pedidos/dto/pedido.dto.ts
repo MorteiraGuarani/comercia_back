@@ -128,3 +128,16 @@ export class ConsultaPedidosDto extends PaginacionDto {
   @IsIn(['CARGADO', 'MIGRADO', 'FACTURADO', 'ENTREGADO'])
   estado?: 'CARGADO' | 'MIGRADO' | 'FACTURADO' | 'ENTREGADO';
 }
+
+export class ResumenPedidosDto {
+  /** Período de Inicio (AAAA-MM-DD, hora de Asunción), ambos días incluidos. */
+  @Matches(DIA) desde!: string;
+  @Matches(DIA) hasta!: string;
+}
+
+export class ClientesResumenPedidosDto extends PaginacionDto {
+  @Matches(DIA) desde!: string;
+  @Matches(DIA) hasta!: string;
+  /** Locales de su jornada en el período: si, los que pidieron; no, los que no. */
+  @IsIn(['si', 'no']) con!: 'si' | 'no';
+}

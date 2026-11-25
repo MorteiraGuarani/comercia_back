@@ -8,6 +8,26 @@ export interface LineaPedidoTab {
 }
 export type EstadoPedido = "CARGADO" | "MIGRADO" | "FACTURADO" | "ENTREGADO";
 
+/** Avance del período para Inicio (GET /pedidos/resumen): pedidos de él y su cadena, clientes de su jornada. */
+export interface ResumenPedidos {
+  pedidos: number;
+  monto: number;
+  /** Clientes de su jornada con pedido en el período. */
+  clientesConPedido: number;
+  /** Locales de su jornada (Itinerario) en el período. */
+  clientesJornada: number;
+}
+
+/** Fila de GET /pedidos/resumen/clientes: sin pedido, pedidos y monto en 0. */
+export interface ClienteResumenPedidos {
+  cardCode: string;
+  nombre: string;
+  pedidos: number;
+  monto: number;
+  /** Último pedido del período (ISO); null si no pidió. */
+  ultimo: string | null;
+}
+
 /** Estado de crédito del cliente en SAP (SP_ESTADO_CREDITO_CLIENTES). */
 export interface CreditoCliente {
   habilitado: boolean;
