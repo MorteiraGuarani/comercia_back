@@ -111,7 +111,7 @@ assert.equal(sinEnlace.props.disabled, true);
 assert.equal(sinEnlace.props.href, undefined);
 assert.equal(EnlacePanel({ href: "/panel/mi-jornada/tareas", children: "Mis tareas" }).props.href, "/panel/mi-jornada/tareas");
 const ui = cargar("components/campo/ui/tablero-campo.tsx", { "next/link": { default: Link }, "./iconos-campo": {} });
-assert.equal(ui.TarjetaIndicador({ letra: "C", nombre: "Tareas", tono: "info", valor: 0, nota: "Sin tareas", href: "/tareas", disabled: true }).props.disabled, true);
+assert.equal(ui.TarjetaIndicador({ nombre: "Tareas", tono: "info", valor: 0, nota: "Sin tareas", href: "/tareas", disabled: true }).props.disabled, true);
 
 const resumen = {
   presentismo: { totalEquipo: 1, estados: { PRESENTE: 1, EN_CURSO: 0, INCOMPLETO: 0, AUSENTE: 0, SIN_REGISTRO: 0 } },

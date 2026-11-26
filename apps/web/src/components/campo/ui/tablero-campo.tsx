@@ -83,9 +83,9 @@ export const SEMAFORO: Record<TonoHoy, { clase: string; etiqueta: string }> = {
 
 const SOMBRA = "shadow-[0_2px_8px_rgba(var(--warm-shadow),0.06)]";
 
-/** Tarjeta de indicador: letra, nombre, semáforo, valor grande, barra y nota. */
+/** Tarjeta de indicador: ícono, nombre, semáforo, valor grande, barra y nota. */
 export function TarjetaIndicador({
-  letra,
+  icono,
   nombre,
   tono,
   valor,
@@ -95,8 +95,10 @@ export function TarjetaIndicador({
   onClick,
   etiqueta,
   disabled = false,
+  compacta = false,
 }: {
-  letra: string;
+  /** Ícono chico junto al nombre (componentes de iconos-campo). */
+  icono: ReactNode;
   nombre: string;
   tono: TonoHoy;
   valor: ReactNode;
@@ -106,14 +108,16 @@ export function TarjetaIndicador({
   onClick?: () => void;
   etiqueta: string;
   disabled?: boolean;
+  /** Menos relleno y valor más chico (Inicio de jefatura). */
+  compacta?: boolean;
 }) {
-  const clase = `flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-surface-raised p-3 text-left ${SOMBRA} transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:p-4 ${enfoqueTablero} ${!disabled ? "cursor-pointer hover:border-brand-500 hover:bg-surface-soft/40" : ""}`;
+  const clase = `flex min-w-0 flex-col rounded-xl border border-brand-200 bg-brand-100/70 text-left ${SOMBRA} transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:border-brand-800 dark:bg-brand-900/60 ${compacta ? "gap-1 p-2.5" : "gap-1.5 p-3 sm:p-4"} ${enfoqueTablero} ${!disabled ? "cursor-pointer hover:border-brand-500 hover:bg-brand-100 dark:hover:bg-brand-900" : ""}`;
   const contenido = (
     <>
       <span className="flex items-center justify-between gap-1.5">
         <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">
-          <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded bg-surface-soft text-[10px] text-foreground">
-            {letra}
+          <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded bg-white/80 text-brand-700 dark:bg-brand-900 dark:text-brand-100 [&_svg]:h-3 [&_svg]:w-3">
+            {icono}
           </span>
           <span className="truncate">{nombre}</span>
         </span>
@@ -122,7 +126,9 @@ export function TarjetaIndicador({
           title={SEMAFORO[tono].etiqueta}
         />
       </span>
-      <span className="ft-display truncate text-3xl font-bold leading-none tabular-nums text-foreground sm:text-4xl">
+      <span
+        className={`ft-display truncate font-bold leading-none tabular-nums text-foreground ${compacta ? "text-2xl" : "text-3xl sm:text-4xl"}`}
+      >
         {valor}
       </span>
       {barra}
@@ -158,10 +164,10 @@ export function FilaAtencion({
   href?: string;
   onClick?: () => void;
 }) {
-  const clase = `grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-line px-3 py-2.5 text-left transition-colors first:border-t-0 hover:bg-surface-soft/60 ${enfoqueTablero} focus-visible:ring-inset`;
+  const clase = `grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-line px-3 py-2 text-left transition-colors first:border-t-0 hover:bg-surface-soft/60 ${enfoqueTablero} focus-visible:ring-inset`;
   const contenido = (
     <>
-      <span aria-hidden="true" className={`grid h-8 w-8 place-items-center rounded-lg [&_svg]:h-4 [&_svg]:w-4 ${TONO_CAJA[tono]}`}>
+      <span aria-hidden="true" className={`grid h-7 w-7 place-items-center rounded-lg [&_svg]:h-4 [&_svg]:w-4 ${TONO_CAJA[tono]}`}>
         {icono}
       </span>
       <span className="min-w-0">
@@ -210,9 +216,9 @@ export function SeccionTablero({
   children: ReactNode;
 }) {
   return (
-    <details open className="group/seccion min-w-0 space-y-2">
+    <details open className="group/seccion min-w-0 space-y-1">
       <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-0.5 [&::-webkit-details-marker]:hidden ${enfoqueTablero}`}
+        className={`flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-0.5 [&::-webkit-details-marker]:hidden ${enfoqueTablero}`}
       >
         <span className="text-[11px] font-bold uppercase tracking-wide text-muted">{titulo}</span>
         <span

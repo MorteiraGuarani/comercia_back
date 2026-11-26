@@ -51,13 +51,13 @@ export function SelectorEquipoGestion({
       etiqueta="Equipo"
       value={equipo?.id ?? ""}
       seleccionActual={equipo?.nombre}
-      placeholder="Todos"
+      placeholder="Todos los equipos"
       buscable
-      compacto={!enLinea}
+      compacto
       // Escribir para buscar emite "" sin elegir: solo cuentan las opciones tocadas.
       onChange={() => undefined}
       onSeleccionar={(opcion) => void elegir(opcion.id)}
-      opcionVacia={{ texto: "Todos", onElegir: () => void elegir("") }}
+      opcionVacia={{ texto: "Todos los equipos", onElegir: () => void elegir("") }}
     />
   );
   if (enLinea)

@@ -18,6 +18,18 @@ export interface ResumenPedidos {
   clientesJornada: number;
 }
 
+/** KPI Pedidos: objetivos del mes en SAP, propios o de su cadena (GET /kpi-pedidos); avances en % entero. */
+export interface ObjetivosEmpleado {
+  /** MM/AA. */
+  periodo: string;
+  /** Legajos sumados: él y su cadena con Pedidos habilitado. */
+  personas: number;
+  objetivo: number;
+  venta: number;
+  avance: number | null;
+  lineas: { metrica: string; objetivo: number; venta: number; avance: number | null }[];
+}
+
 /** Fila de GET /pedidos/resumen/clientes: sin pedido, pedidos y monto en 0. */
 export interface ClienteResumenPedidos {
   cardCode: string;

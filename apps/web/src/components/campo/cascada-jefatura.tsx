@@ -4,7 +4,7 @@ import { useId } from "react";
 import { BotonTandas } from "@/components/boton-tandas";
 import { usePanel } from "@/components/panel/contexto";
 import { usePorTandas } from "@/hooks/use-por-tandas";
-import { inputBase, labelBase } from "@/components/ui";
+import { INPUT_COMPACTO } from "@/components/selector-paginado";
 import type { NodoDesempeno } from "@/utils/desempeno-jefatura";
 import { aCargo, personasRama, responsablesCascada } from "@/utils/desempeno-jefatura";
 import { pct } from "@/utils/hoy-en-campo";
@@ -34,18 +34,18 @@ export function FiltrosJefatura({
   const conEquipos = !!usuario.rol?.gestionaEquipos && !usuario.esSuperadmin;
   const responsables = responsablesCascada(arbol);
   return (
-    <div className={`grid min-w-0 max-w-2xl gap-3 ${conEquipos ? "grid-cols-2" : ""}`}>
+    <div className={`grid min-w-0 gap-2 ${conEquipos ? "max-w-xl grid-cols-2" : "max-w-xs"}`}>
       {conEquipos ? (
         <SelectorEquipoGestion equipo={usuario.rol?.equipoGestion ?? null} enLinea />
       ) : null}
-      <label className={`${labelBase} min-w-0`}>
-        Responsable
+      <label className="block min-w-0">
+        <span className="sr-only">Responsable</span>
         <select
           value={responsables.some((r) => r.nodo.persona.id === valor) ? valor : 0}
           onChange={(e) => onCambiar(Number(e.target.value))}
-          className={`${inputBase} min-w-0 cursor-pointer truncate font-semibold`}
+          className={`${INPUT_COMPACTO} cursor-pointer truncate font-semibold`}
         >
-          <option value={0}>Todos · Consolidado</option>
+          <option value={0}>Todos los responsables</option>
           {responsables.map(({ nodo, nivel }) => (
             <option key={nodo.persona.id} value={nodo.persona.id}>
               {"— ".repeat(nivel)}

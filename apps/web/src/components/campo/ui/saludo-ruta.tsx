@@ -4,9 +4,12 @@ interface SaludoRutaProps {
   nombre: string;
   /** Día o rango consultado, a la izquierda debajo del saludo. */
   fechaTexto: string;
-  resumen: string;
+  /** Texto bajo el saludo; mientras carga, un skeleton. */
+  resumen: ReactNode;
   /** Selector de período, debajo del saludo y a todo el ancho. */
   children: ReactNode;
+  /** Acción arriba a la derecha (p. ej. la ayuda). */
+  accion?: ReactNode;
 }
 
 export function SaludoRuta({
@@ -14,6 +17,7 @@ export function SaludoRuta({
   fechaTexto,
   resumen,
   children,
+  accion,
 }: SaludoRutaProps) {
   return (
     <section
@@ -68,8 +72,9 @@ export function SaludoRuta({
             <h1 className="mt-0.5 truncate text-lg font-bold leading-tight text-foreground sm:text-2xl">
               {nombre ? `¡Hola, ${nombre}!` : "¡Hola!"}
             </h1>
-            <p className="mt-0.5 text-xs text-muted sm:text-sm">{resumen}</p>
+            <div className="mt-0.5 text-xs text-muted sm:text-sm">{resumen}</div>
           </div>
+          {accion ? <div className="shrink-0">{accion}</div> : null}
         </div>
         <div className="mt-2.5 min-w-0">{children}</div>
       </div>

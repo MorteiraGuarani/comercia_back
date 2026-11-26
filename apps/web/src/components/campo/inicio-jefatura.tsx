@@ -13,18 +13,20 @@ import {
   resumenRama,
 } from "@/utils/desempeno-jefatura";
 import { mensajeError } from "@/utils/error";
-import { fechaEnZonaIso, formatoHora } from "@/utils/fechas";
+import { fechaEnZonaIso } from "@/utils/fechas";
 import { conAlertas, pct } from "@/utils/hoy-en-campo";
+import { periodoObjetivos, tieneKpiPedidos } from "@/utils/pedidos";
 import {
   consultaPeriodoInicio,
-  cuandoPeriodoInicio,
   periodoInicioHoy,
+  rangoPeriodoInicio,
 } from "@/utils/periodo-inicio";
+import { KpiPedidos } from "./objetivos-vendedor";
 import { FiltrosJefatura, GruposCascada } from "./cascada-jefatura";
 import { BarraSegmentos, RAYADO_EN_CURSO } from "./ui/barra-segmentos";
 import { SelectorPeriodoInicio } from "./ui/periodo-inicio";
+import { IconoAlerta, IconoEntrada, IconoEquipo, IconoTienda } from "./ui/iconos-campo";
 import {
-  BotonActualizarTablero,
   ORDEN_PRESENTISMO,
   PRESENTISMO_UI,
   TarjetaIndicador,
@@ -44,7 +46,6 @@ export function InicioJefatura() {
   const hoy = fechaEnZonaIso(new Date());
   const [periodo, setPeriodo] = useState<PeriodoFiltro>(() => periodoInicioHoy(hoy));
   const consulta = consultaPeriodoInicio(periodo, hoy);
-  const cuando = cuandoPeriodoInicio(periodo);
   const cache = (q: string) =>
     leerCacheSesion<DatosInicio>(`inicio-jefatura|${usuario.id}|${q}`)?.valor ?? null;
   // Lo último que se vio de este período aparece enseguida.
@@ -108,7 +109,7 @@ export function InicioJefatura() {
         const alertas = vista.colaboradores.filter(conAlertas).length;
         return [
           {
-            letra: "A",
+            icono: <IconoEntrada />,
             nombre: "Presentismo",
             tono: e.AUSENTE ? "bad" : e.INCOMPLETO ? "warn" : "ok",
             valor: pct(enCampo, total),
@@ -126,7 +127,7 @@ export function InicioJefatura() {
             nota: `${enCampo} de ${total} colaboradores`,
           },
           {
-            letra: "B",
+            icono: <IconoTienda />,
             nombre: "Visitas realizadas",
             tono: r.ausentes ? "bad" : r.incompletas ? "warn" : "ok",
             valor: pct(r.completadas, r.total),
@@ -145,7 +146,7 @@ export function InicioJefatura() {
             nota: `${r.completadas} de ${r.total} visitas`,
           },
           {
-            letra: "C",
+            icono: <IconoEquipo />,
             nombre: "Equipos activos",
             tono: activos === equipos.length ? "ok" : activos ? "warn" : "bad",
             valor: activos,
@@ -161,7 +162,7 @@ export function InicioJefatura() {
               : "Sin equipos a cargo",
           },
           {
-            letra: "D",
+            icono: <IconoAlerta />,
             nombre: "Alertas pendientes",
             tono: alertas ? "bad" : "ok",
             valor: alertas,
@@ -179,17 +180,12 @@ export function InicioJefatura() {
     : [];
 
   return (
-    <section aria-label="Inicio de jefatura" className="min-w-0 space-y-5">
-      <header className="min-w-0 space-y-4">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-200">
+    <section aria-label="Inicio de jefatura" className="min-w-0 space-y-4">
+      <header className="min-w-0 space-y-3">
+        <div className="flex min-w-0 items-baseline justify-between gap-2">
+          <h1 className="ft-display shrink-0 text-3xl font-bold text-foreground sm:text-4xl">Inicio</h1>
+          <p className="min-w-0 truncate text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-200">
             {usuario.rol?.descripcion ?? "Jefatura"}
-          </p>
-          <h1 className="ft-display mt-2 text-3xl font-bold text-foreground sm:text-4xl">
-            Inicio
-          </h1>
-          <p className="mt-1 text-sm text-muted sm:text-base">
-            Visión consolidada de tus supervisores y equipos
           </p>
         </div>
         <FiltrosJefatura
@@ -208,17 +204,12 @@ export function InicioJefatura() {
         />
       </header>
 
-      <div className="min-w-0 space-y-3 rounded-2xl bg-surface-soft p-3 sm:p-5">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <h2 className="min-w-0 truncate text-xs font-bold uppercase tracking-wide text-muted sm:text-sm">
-            {periodo.clave === "hoy" ? "Indicadores del día" : `Indicadores · ${cuando}`}
-          </h2>
-          <BotonActualizarTablero
-            cargando={cargando}
-            actualizado={datos ? formatoHora(datos.actualizado) : null}
-            onActualizar={() => setRevision((n) => n + 1)}
-          />
-        </div>
+      {/* Objetivo del mes en que termina el período, de toda su cadena con Pedidos. */}
+      {tieneKpiPedidos(modulos) ? (
+        <KpiPedidos periodo={periodoObjetivos(rangoPeriodoInicio(periodo, hoy).hasta)} />
+      ) : null}
+
+      <div className="min-w-0 space-y-3">
         {error ? (
           <p
             role="alert"
@@ -245,18 +236,19 @@ export function InicioJefatura() {
             Todavía no hay personas de campo en tu organigrama.
           </p>
         ) : (
-          <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+          <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
             {tarjetas.map((k) => (
               <TarjetaIndicador
-                key={k.letra}
-                letra={k.letra}
+                compacta
+                key={k.nombre}
+                icono={k.icono}
                 nombre={k.nombre}
                 tono={k.tono}
                 valor={
                   <>
                     {k.valor}
                     {k.sufijo ? (
-                      <small className="text-base font-semibold text-muted">{k.sufijo}</small>
+                      <small className="text-sm font-semibold text-muted">{k.sufijo}</small>
                     ) : null}
                   </>
                 }

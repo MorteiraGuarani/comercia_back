@@ -13,7 +13,7 @@ import { opcionesMasCercanas } from "@/utils/texto";
 // shortcut: al tipear se ordenan hasta 50 coincidencias (tope de la API); si no alcanza, ordenar en el servidor.
 const MAX_COINCIDENCIAS = 50;
 
-const INPUT_COMPACTO =
+export const INPUT_COMPACTO =
   "h-11 w-full min-w-0 rounded-xl border border-line bg-surface-raised px-3 text-base text-foreground outline-none transition-colors placeholder:text-muted hover:border-brand-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/30 sm:text-sm";
 
 // Montar con key={url} cuando cambie el alcance para reiniciar la paginación.

@@ -172,6 +172,17 @@
     }
   }
 
+  /* Skeleton: un brillo que recorre la barra mientras carga. */
+  --animate-brillo: brillo 1.4s ease-in-out infinite;
+  @keyframes brillo {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
   /* Contenido que cambia de sección (pestañas de la campana). */
   --animate-aparecer: aparecer 0.2s ease-out;
   @keyframes aparecer {

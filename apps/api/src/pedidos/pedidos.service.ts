@@ -25,12 +25,20 @@ import type {
   CrearPedidoDto,
   EditarDocumentoDto,
   ClientesResumenPedidosDto,
+  ObjetivosPedidosDto,
   ResumenPedidosDto,
 } from './dto/pedido.dto';
 import type {
   ClienteResumenPedidos,
   ResumenPedidos,
 } from './interfaces/resumen-pedidos.interface';
+import type {
+  FilaObjetivoEmpleado,
+  ObjetivosEmpleado,
+} from './interfaces/objetivos-empleado.interface';
+import { aObjetivosEmpleado, legajoSap } from './utils/objetivos-empleado';
+import { USUARIOS_PRUEBA_PEDIDOS } from './pedidos-acceso.guard';
+import { rolVePagina } from '../plataforma/utils/visibilidad';
 import type {
   ClientePedido,
   PerfilClientePedido,
@@ -184,6 +192,16 @@ const SELECT_USUARIO_SAP = {
 type UsuarioSap = Prisma.UsuarioGetPayload<{
   select: typeof SELECT_USUARIO_SAP;
 }>;
+
+// Lo que decide si sus objetivos entran al KPI Pedidos: el mismo acceso que PedidosAccesoGuard.
+const SELECT_VENDEDOR_KPI = {
+  id: true,
+  empresaId: true,
+  legajo: true,
+  nombreLogin: true,
+  rolId: true,
+  rol: { select: { esAdminTi: true } },
+} satisfies Prisma.UsuarioSelect;
 
 const fechaSap = (fecha: Date) =>
   `${fecha.toISOString().slice(0, 10)}T00:00:00Z`;
@@ -1246,6 +1264,98 @@ export class PedidosService {
   }
 
   /** Pedidos cargados por el usuario, del más reciente al más viejo. */
+  /**
+   * KPI Pedidos: objetivos del mes en SAP (SP_OBJETIVOS_POR_EMPLEADO) sumados
+   * por línea, del usuario y de toda su cadena del organigrama, solo de quienes
+   * tienen Pedidos habilitado. El SP recibe los legajos sin ceros separados por
+   * coma. Sin legajos no hay objetivos; 503 si SAP no responde.
+   */
+  async objetivos(
+    usuarioId: number,
+    { periodo }: ObjetivosPedidosDto,
+  ): Promise<ObjetivosEmpleado> {
+    const u = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: SELECT_VENDEDOR_KPI,
+    });
+    if (!u) throw new ForbiddenException('Sin acceso al KPI de pedidos');
+    const ids = await subordinadosEnCadena(this.prisma, u.id, {
+      empresaId: u.empresaId,
+      isActive: true,
+      esSuperadmin: false,
+    });
+    const [cadena, vePedidos] = await Promise.all([
+      ids.length
+        ? this.prisma.usuario.findMany({
+            where: { id: { in: ids } },
+            select: SELECT_VENDEDOR_KPI,
+          })
+        : [],
+      this.rolesConPedidos(u.empresaId),
+    ]);
+    const legajos = [
+      ...new Set(
+        [u, ...cadena]
+          .filter(
+            (v) =>
+              v.rol?.esAdminTi ||
+              USUARIOS_PRUEBA_PEDIDOS.has(v.nombreLogin.toLowerCase()) ||
+              vePedidos(v.rolId),
+          )
+          .map((v) => legajoSap(v.legajo))
+          .filter((l) => l !== null),
+      ),
+    ];
+    if (!legajos.length) return aObjetivosEmpleado(periodo, [], 0);
+    const filas = await this.procedimiento<FilaObjetivoEmpleado>(
+      'SP_OBJETIVOS_POR_EMPLEADO',
+      [periodo, legajos.join(', ')],
+      `Objetivos ${periodo} de ${legajos.length} legajos`,
+    );
+    if (!filas)
+      throw new ServiceUnavailableException(
+        'No se pudieron consultar los objetivos en SAP',
+      );
+    // Una fila por legajo y línea de producto.
+    return aObjetivosEmpleado(
+      periodo,
+      filas.slice(0, legajos.length * 20),
+      legajos.length,
+    );
+  }
+
+  /** Qué roles de la empresa tienen la página Pedidos, en cualquier módulo. */
+  private async rolesConPedidos(empresaId: number) {
+    const paginas = await this.prisma.pagina.findMany({
+      where: { ruta: 'pedidos', activo: true, modulo: { activo: true } },
+      select: {
+        empresas: { where: { empresaId }, select: { rolIds: true } },
+        modulo: {
+          select: {
+            empresas: {
+              where: { empresaId },
+              select: { todasLasPaginas: true, rolIds: true },
+            },
+          },
+        },
+      },
+      take: 20,
+    });
+    const config = paginas.flatMap((p) => {
+      const em = p.modulo.empresas[0];
+      return em
+        ? [
+            {
+              todasLasPaginas: em.todasLasPaginas,
+              rolesModulo: em.rolIds,
+              rolesPagina: p.empresas[0]?.rolIds ?? null,
+            },
+          ]
+        : [];
+    });
+    return (rolId: number | null) => rolVePagina(config, rolId);
+  }
+
   /**
    * Avance de ventas para Inicio: pedidos y monto del período cargados por él
    * y su cadena, y cuántos clientes activos de esa cartera ya pidieron.

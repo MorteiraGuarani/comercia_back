@@ -6,7 +6,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className={`rounded-lg bg-surface-soft motion-safe:animate-pulse ${className}`}
+      className={`rounded-lg bg-brand-200 bg-[linear-gradient(100deg,transparent_20%,rgb(255_255_255/0.85)_50%,transparent_80%)] bg-[length:200%_100%] bg-no-repeat motion-safe:animate-brillo dark:bg-brand-800 dark:bg-[linear-gradient(100deg,transparent_20%,rgb(255_255_255/0.18)_50%,transparent_80%)] ${className}`}
     />
   );
 }

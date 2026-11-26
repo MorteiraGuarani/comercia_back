@@ -26,6 +26,7 @@ import { SelectorPeriodoInicio } from "@/components/campo/ui/periodo-inicio";
 import { AyudaApp } from "@/components/campo/ui/ayuda-app";
 import type { PeriodoFiltro } from "@/types/periodo-filtro";
 import { etiquetaPaginaMenu } from "@/utils/nombres-menu";
+import { PAGINA_KPI_PEDIDOS } from "@/utils/pedidos";
 import type { AgendaCampo, SupervisionResumenData } from "@/types/campo";
 import type { RespuestaPaginada } from "@/types/paginacion";
 
@@ -106,7 +107,7 @@ export default function PanelInicioPage() {
             {modulo.nombre}
           </h2>
           <div className="divide-y divide-line rounded-lg border border-line bg-surface-raised">
-            {modulo.paginas.map((pagina) => (
+            {modulo.paginas.filter((p) => p.ruta !== PAGINA_KPI_PEDIDOS).map((pagina) => (
               <Acceso
                 key={pagina.id}
                 href={`/panel/${modulo.ruta}/${pagina.ruta}`}

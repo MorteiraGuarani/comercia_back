@@ -32,6 +32,9 @@ import {
   IconoTareas,
   IconoEquipo,
   IconoTelefono,
+  IconoEntrada,
+  IconoMensaje,
+  IconoRuta,
 } from "./ui/iconos-campo";
 import { RUTA } from "@/utils/estado-jornada";
 import { fechaEnZonaIso, formatoHora, horaOFechaCorta, textoRangoFechas } from "@/utils/fechas";
@@ -43,6 +46,8 @@ import {
 } from "@/utils/periodo-inicio";
 import { SelectorPeriodoInicio } from "./ui/periodo-inicio";
 import { SaludoRuta } from "./ui/saludo-ruta";
+import { KpiPedidos } from "./objetivos-vendedor";
+import { periodoObjetivos, tieneKpiPedidos } from "@/utils/pedidos";
 import {
   FILTROS_RUTA,
   FILTROS_TAREAS,
@@ -239,6 +244,9 @@ export function HoyEnCampo() {
         <SelectorPeriodoInicio valor={periodo} onCambiar={cambiarPeriodo} />
       </SaludoRuta>
 
+      {/* Objetivo del mes en que termina el período: el suyo y el de su cadena. */}
+      {tieneKpiPedidos(modulos) ? <KpiPedidos periodo={periodoObjetivos(rango.hasta)} /> : null}
+
       {error ? (
         <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
           {error}{" "}
@@ -405,7 +413,7 @@ function Indicadores({
 
   const tarjetas: {
     clave: IndicadorHoy;
-    letra: string;
+    icono: ReactNode;
     nombre: string;
     tono: TonoHoy;
     valor: ReactNode;
@@ -414,7 +422,7 @@ function Indicadores({
   }[] = [
     {
       clave: "presentismo",
-      letra: "A",
+      icono: <IconoEntrada />,
       nombre: "Presentismo",
       tono: e.AUSENTE ? "bad" : e.INCOMPLETO ? "warn" : "ok",
       valor: (
@@ -442,7 +450,7 @@ function Indicadores({
     },
     {
       clave: "visitas",
-      letra: "B",
+      icono: <IconoRuta />,
       nombre: "Itinerario",
       tono: r.ausentes ? "bad" : r.incompletas ? "warn" : "ok",
       valor: (
@@ -470,7 +478,7 @@ function Indicadores({
     },
     {
       clave: "tareas",
-      letra: "C",
+      icono: <IconoTareas />,
       nombre: "Tareas",
       tono: t.obligatoriasPendientes ? "warn" : "ok",
       valor: (
@@ -496,7 +504,7 @@ function Indicadores({
     },
     {
       clave: "novedades",
-      letra: "D",
+      icono: <IconoMensaje />,
       nombre: "Novedades",
       tono: criticas ? "bad" : (abiertas ?? reportadasHoy) ? "warn" : "ok",
       valor:
@@ -543,7 +551,7 @@ function Indicadores({
       {tarjetas.map((k) => (
         <TarjetaIndicador
           key={k.clave}
-          letra={k.letra}
+          icono={k.icono}
           nombre={k.nombre}
           tono={k.tono}
           valor={k.valor}

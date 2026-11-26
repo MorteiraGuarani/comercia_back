@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { visitasAbiertas } from "@/lib/visitas-abiertas";
+import { Skeleton } from "@/components/skeleton";
 import { usePanel } from "@/components/panel/contexto";
 import { BarraSegmentos, RAYADO_EN_CURSO } from "./ui/barra-segmentos";
 import {
-  BotonActualizarTablero,
   FilaAtencion,
   ListaAtencion,
   PRESENTISMO_UI,
@@ -25,6 +25,11 @@ import {
   IconoSalida,
   IconoTareas,
   IconoTienda,
+  IconoCaja,
+  IconoCliente,
+  IconoEntrada,
+  IconoMensaje,
+  IconoRuta,
 } from "./ui/iconos-campo";
 import { RUTA } from "@/utils/estado-jornada";
 import { fechaEnZonaIso, formatoHora, textoRangoFechas } from "@/utils/fechas";
@@ -38,6 +43,7 @@ import { SelectorPeriodoInicio } from "./ui/periodo-inicio";
 import { SaludoRuta } from "./ui/saludo-ruta";
 import { JornadasPropias } from "./jornadas-propias";
 import { ClientesPedidos } from "./clientes-pedidos";
+import { KpiPedidos } from "./objetivos-vendedor";
 import { pct, resumenMiDia } from "@/utils/hoy-en-campo";
 import { tareaCumplidaEnVisita } from "@/utils/tareas-campo";
 import { hayTareasAsignadas } from "@/lib/disponibilidad-tareas";
@@ -51,7 +57,7 @@ import type {
 import type { RespuestaPaginada } from "@/types/paginacion";
 import type { PeriodoFiltro } from "@/types/periodo-filtro";
 import type { ResumenPedidos } from "@/types/pedido";
-import { claveBorradorPedido, guaranies } from "@/utils/pedidos";
+import { claveBorradorPedido, guaranies, periodoObjetivos, tieneKpiPedidos } from "@/utils/pedidos";
 
 // Inicio del repositor o impulsador: los mismos indicadores del supervisor,
 // pero solo con su propio día (ruta, presentismo, tareas y novedades).
@@ -100,6 +106,8 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
   )
     ? "/panel/mi-jornada/pedidos"
     : null;
+  // Con `itinerario` el KPI ya está arriba, en el Inicio de su equipo.
+  const kpi = !itinerario && tieneKpiPedidos(modulos);
   const hoy = fechaEnZonaIso(new Date());
   const [periodo, setPeriodo] = useState<PeriodoFiltro>(() => periodoInicioHoy(hoy));
   const consulta = consultaPeriodoInicio(periodo, hoy);
@@ -220,14 +228,14 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
   const nombre = usuario.nombre.trim().split(/\s+/)[0] ?? "";
 
   return (
-    <section aria-label="Tu día" className="min-w-0 space-y-4 sm:space-y-5">
+    <section aria-label="Tu día" className="min-w-0 space-y-3 sm:space-y-5">
       {itinerario ? (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-foreground sm:text-lg">Tu itinerario</h2>
-            <p className="text-xs text-muted">
-              {datos ? `${r.total} ${r.total === 1 ? "local" : "locales"} en tu ruta` : "Cargando tu itinerario…"}
-            </p>
+            <div className="text-xs text-muted">
+              {datos ? `${r.total} ${r.total === 1 ? "local" : "locales"} en tu ruta` : <Skeleton className="mt-1 h-3 w-28" />}
+            </div>
           </div>
           <SelectorPeriodoInicio valor={periodo} onCambiar={cambiarPeriodo} />
         </div>
@@ -235,7 +243,8 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
         <SaludoRuta
           nombre={nombre}
           fechaTexto={textoRangoFechas(rango.desde, rango.hasta)}
-          resumen={datos ? `${r.total} ${r.total === 1 ? "local" : "locales"} en tu ruta` : "Cargando tu día…"}
+          resumen={datos ? `${r.total} ${r.total === 1 ? "local" : "locales"} en tu ruta` : <Skeleton className="mt-1 h-3 w-28" />}
+          accion={<AyudaApp />}
         >
           <SelectorPeriodoInicio valor={periodo} onCambiar={cambiarPeriodo} />
         </SaludoRuta>
@@ -252,30 +261,16 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
 
       {!datos ? (
         cargando ? (
-          <p role="status" className="py-8 text-center text-sm text-muted">
-            Cargando tu día…
-          </p>
+          <EsqueletoMiDia objetivos={kpi} pedidos={!!rutaPedidos} />
         ) : null
       ) : (
         <>
+          {/* Objetivos primero (del mes en que termina el período): es el indicador principal de quien vende. */}
+          {kpi ? <KpiPedidos periodo={periodoObjetivos(hasta)} /> : null}
           <div>
-            <div className="mb-1 flex min-w-0 items-center justify-between gap-2 px-0.5">
-              <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide text-muted">
-                Tus indicadores de {cuando}
-                <span className="hidden font-normal normal-case tracking-normal sm:inline"> · tocá para ir al detalle</span>
-              </span>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <BotonActualizarTablero
-                  cargando={cargando}
-                  actualizado={formatoHora(datos.actualizado)}
-                  onActualizar={actualizar}
-                />
-                <AyudaApp />
-              </div>
-            </div>
             <div className={`grid min-w-0 grid-cols-2 gap-2.5 lg:gap-3 ${rutaPedidos ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
               <TarjetaIndicador
-                letra="A"
+                icono={<IconoEntrada />}
                 nombre="Presentismo"
                 etiqueta="Ver tus jornadas"
                 onClick={() => setVerJornadas(true)}
@@ -295,7 +290,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                 }
               />
               <TarjetaIndicador
-                letra="B"
+                icono={<IconoRuta />}
                 nombre="Itinerario"
                 etiqueta="Ir a Itinerario"
                 href={rutaRuta ?? undefined}
@@ -325,7 +320,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                 }
               />
               <TarjetaIndicador
-                letra="C"
+                icono={<IconoTareas />}
                 nombre="Tareas"
                 etiqueta="Ver tareas en Itinerario"
                 href={hrefTareas ?? undefined}
@@ -359,7 +354,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                 }
               />
               <TarjetaIndicador
-                  letra="D"
+                  icono={<IconoMensaje />}
                   nombre="Novedades"
                   etiqueta="Ir a Novedades"
                   href={rutaNovedades ?? undefined}
@@ -388,7 +383,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
               {rutaPedidos ? (
                 <>
                   <TarjetaIndicador
-                    letra="E"
+                    icono={<IconoCaja />}
                     nombre="Pedidos"
                     etiqueta="Ir a Pedidos"
                     href={hrefPedidos}
@@ -406,7 +401,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
                     }
                   />
                   <TarjetaIndicador
-                    letra="F"
+                    icono={<IconoCliente />}
                     nombre="Clientes"
                     etiqueta="Ver tus clientes"
                     onClick={() => setVerClientes(true)}
@@ -452,7 +447,7 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
             </div>
           </div>
 
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
+          <div className="grid min-w-0 gap-2 lg:grid-cols-2 lg:items-start lg:gap-4">
             <SeccionTablero
               titulo="Atender ahora"
               resumen={visitaHoy ? "Visita en curso" : proximo ? "Próximo local" : "Todo en orden"}
@@ -603,5 +598,29 @@ export function MiDiaCampo({ itinerario }: { itinerario?: string }) {
         />
       ) : null}
     </section>
+  );
+}
+
+/** Mientras carga "Tu día": la forma de Objetivo, los indicadores y "Atender ahora". */
+function EsqueletoMiDia({ objetivos, pedidos }: { objetivos: boolean; pedidos: boolean }) {
+  return (
+    <div role="status" className="min-w-0 space-y-3">
+      <span className="sr-only">Cargando tu día</span>
+      {objetivos ? <Skeleton className="h-36 w-full rounded-2xl" /> : null}
+      <div className={`grid min-w-0 grid-cols-2 gap-2.5 lg:gap-3 ${pedidos ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+        {Array.from({ length: pedidos ? 6 : 4 }, (_, i) => (
+          <div
+            key={i}
+            className="space-y-2.5 rounded-xl border border-brand-200 bg-brand-100/70 p-3 dark:border-brand-800 dark:bg-brand-900/60 sm:p-4"
+          >
+            <Skeleton className="h-3 w-2/3" />
+            <Skeleton className="h-7 w-1/2" />
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-3 w-3/4" />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-14 w-full rounded-2xl" />
+    </div>
   );
 }

@@ -135,6 +135,11 @@ export class ResumenPedidosDto {
   @Matches(DIA) hasta!: string;
 }
 
+export class ObjetivosPedidosDto {
+  /** Mes de los objetivos en SAP: MM/AA (p. ej. 11/26). */
+  @Matches(/^(0[1-9]|1[0-2])\/\d{2}$/) periodo!: string;
+}
+
 export class ClientesResumenPedidosDto extends PaginacionDto {
   @Matches(DIA) desde!: string;
   @Matches(DIA) hasta!: string;

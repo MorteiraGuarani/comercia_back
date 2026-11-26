@@ -34,7 +34,7 @@ import { BotonSubir } from "@/components/boton-subir";
 import { etiquetaPaginaMenu, sinMisTareas } from "@/utils/nombres-menu";
 import { EnlacePanel } from "@/components/panel/enlace-panel";
 import { useDisponibilidadTareas } from "@/hooks/use-disponibilidad-tareas";
-import { puedeUsarPedidos } from "@/utils/pedidos";
+import { PAGINA_KPI_PEDIDOS, puedeUsarPedidos } from "@/utils/pedidos";
 
 const cargarAnimaciones = () =>
   import("@/lib/funciones-animacion").then((modulo) => modulo.default);
@@ -193,7 +193,9 @@ export default function PanelLayout({
             !enPerfil(m.ruta, p.ruta) &&
             m.ruta !== "inventarios" &&
             // El inventario se carga desde el Itinerario, no desde el menú.
-            !(m.ruta === "mi-jornada" && p.ruta === "inventario"),
+            !(m.ruta === "mi-jornada" && p.ruta === "inventario") &&
+            // KPI Pedidos es un permiso: se ve en Inicio.
+            p.ruta !== PAGINA_KPI_PEDIDOS,
         )
         .map((p) => ({
           href: `/panel/${m.ruta}/${p.ruta}`,
