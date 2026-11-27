@@ -655,7 +655,9 @@ describe('PedidosService.enviarDocumento', () => {
     const crearOrdenes = jest
       .fn<Promise<unknown>, [unknown, Record<string, unknown>[]]>()
       .mockImplementation((_c, ordenes) =>
-        Promise.resolve(ordenes.map((_o, i) => ({ DocNum: 700 + i }))),
+        Promise.resolve(
+          ordenes.map((_o, i) => ({ DocEntry: 9 + i, DocNum: 700 + i })),
+        ),
       );
     const servicio = new PedidosService(
       prisma as unknown as PrismaService,
@@ -688,11 +690,20 @@ describe('PedidosService.enviarDocumento', () => {
       contrasenia: 'clave',
     });
     expect(crearOrdenes.mock.calls[0][1]).toHaveLength(3);
-    // Cada documento queda con el DocNum de su posición en el lote.
+    // Cada documento queda con el DocNum y el DocEntry de su posición en el lote.
     expect(tx.campoDocumento.update.mock.calls.map(([a]) => a)).toEqual([
-      { where: { id: 41 }, data: { enviadoSap: true, DocNum: 700 } },
-      { where: { id: 42 }, data: { enviadoSap: true, DocNum: 701 } },
-      { where: { id: 43 }, data: { enviadoSap: true, DocNum: 702 } },
+      {
+        where: { id: 41 },
+        data: { enviadoSap: true, DocNum: 700, DocEntry: 9 },
+      },
+      {
+        where: { id: 42 },
+        data: { enviadoSap: true, DocNum: 701, DocEntry: 10 },
+      },
+      {
+        where: { id: 43 },
+        data: { enviadoSap: true, DocNum: 702, DocEntry: 11 },
+      },
     ]);
     expect(tx.pedido.update).toHaveBeenCalledWith({
       where: { id: 12 },
@@ -737,7 +748,7 @@ describe('PedidosService.enviarDocumento', () => {
     expect(crearOrden.mock.calls[0][1]).not.toHaveProperty('pedidoId');
     expect(tx.campoDocumento.update.mock.calls[0][0]).toEqual({
       where: { id: 41 },
-      data: { enviadoSap: true, DocNum: 700 },
+      data: { enviadoSap: true, DocNum: 700, DocEntry: 9 },
     });
     expect(tx.pedido.update.mock.calls[0][0]).toEqual({
       where: { id: 12 },
@@ -1096,6 +1107,76 @@ describe('PedidosService.listar', () => {
           lt: new Date('2026-11-11T03:00:00.000Z'),
         },
       },
+    });
+  });
+});
+
+describe('PedidosService.marcarFacturaSap', () => {
+  function preparar(doc: object | null, faltan: number, estado: string) {
+    const tx = {
+      campoDocumento: {
+        findFirst: jest.fn().mockResolvedValue(doc),
+        update: jest.fn().mockResolvedValue({}),
+        count: jest.fn().mockResolvedValue(faltan),
+      },
+      pedido: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 12, estado }),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+    };
+    const servicio = new PedidosService(
+      {
+        $transaction: (f: (c: typeof tx) => unknown) => f(tx),
+      } as unknown as PrismaService,
+      { get: () => undefined } as unknown as ConfigService,
+      sinServiceLayer,
+    );
+    return { tx, servicio };
+  }
+
+  it('un DocEntry que no es de la empresa responde no encontrado', async () => {
+    const { tx, servicio } = preparar(null, 0, 'MIGRADO');
+    await expect(servicio.marcarFacturaSap(2, 999, true)).rejects.toThrow(
+      'Documento no encontrado',
+    );
+    expect(tx.campoDocumento.findFirst.mock.calls[0][0]).toMatchObject({
+      where: { empresaId: 2, DocEntry: 999 },
+    });
+    expect(tx.campoDocumento.update).not.toHaveBeenCalled();
+  });
+
+  it('con todas sus órdenes facturadas el pedido pasa de Migrado a Facturado', async () => {
+    const { tx, servicio } = preparar({ id: 41, pedidoId: 12 }, 0, 'FACTURADO');
+    await expect(servicio.marcarFacturaSap(2, 9, true)).resolves.toEqual({
+      ok: true,
+      docEntry: 9,
+      facturaSap: true,
+      pedido: { id: 12, numero: 'PV-12', estado: 'FACTURADO' },
+    });
+    expect(tx.campoDocumento.update).toHaveBeenCalledWith({
+      where: { id: 41 },
+      data: { facturaSap: true },
+    });
+    expect(tx.pedido.updateMany).toHaveBeenCalledWith({
+      where: { id: 12, estado: 'MIGRADO' },
+      data: { estado: 'FACTURADO' },
+    });
+  });
+
+  it('si falta facturar otra orden del pedido, sigue Migrado', async () => {
+    const { tx, servicio } = preparar({ id: 41, pedidoId: 12 }, 1, 'MIGRADO');
+    await servicio.marcarFacturaSap(2, 9, true);
+    expect(tx.campoDocumento.update).toHaveBeenCalled();
+    expect(tx.pedido.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('anular la factura devuelve el pedido a Migrado', async () => {
+    const { tx, servicio } = preparar({ id: 41, pedidoId: 12 }, 1, 'MIGRADO');
+    await servicio.marcarFacturaSap(2, 9, false);
+    expect(tx.pedido.updateMany).toHaveBeenCalledWith({
+      where: { id: 12, estado: 'FACTURADO' },
+      data: { estado: 'MIGRADO' },
     });
   });
 });

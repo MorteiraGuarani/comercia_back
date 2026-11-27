@@ -165,6 +165,8 @@ export interface PedidoSap {
 export interface DocumentoSap {
   id: number;
   enviadoSap: boolean;
+  /** SAP ya facturó la orden. */
+  facturaSap: boolean;
   /** Número que le asignó SAP. */
   docNum: number | null;
   /** Motivo por el que no llegó a SAP al enviarlo junto con el pedido. */

@@ -106,7 +106,7 @@ function FormularioDocumento({
   abierto: boolean;
   onListo: (actualizado: DocumentoSap) => void;
 }) {
-  const { sap, enviadoSap, docNum } = documento;
+  const { sap, enviadoSap, facturaSap, docNum } = documento;
   const [entrega, setEntrega] = useState(sap.DocDueDate.slice(0, 10));
   // La primera línea es «Migrado por Comercia…» y no se edita.
   const [migrado, ...delUsuario] = sap.Comments.split("\n");
@@ -171,7 +171,7 @@ function FormularioDocumento({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent">
-            {enviadoSap ? "Migrado" : "Guardado"}
+            {facturaSap ? "Facturado" : enviadoSap ? "Migrado" : "Guardado"}
           </span>
           <span aria-hidden="true" className="text-muted transition group-open:rotate-180">
             ▾

@@ -1317,7 +1317,10 @@ model CampoDocumento {
   pedidoId       Int                   @map("pedido_id")
   pedido         Pedido                @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   enviadoSap     Boolean               @default(false) @map("enviado_sap")
+  // SAP la marca al facturar la orden, buscándola por su DocEntry.
+  facturaSap     Boolean               @default(false) @map("factura_sap")
   DocNum         Int?
+  DocEntry       Int?
   DocDate        DateTime              @db.Date
   DocDueDate     DateTime              @db.Date
   CardCode       String                @db.VarChar(50)
@@ -1335,6 +1338,7 @@ model CampoDocumento {
   lineas         CampoDocumentoLinea[]
 
   @@index([empresaId, usuarioId, createdAt])
+  @@unique([empresaId, DocEntry])
   @@index([pedidoId])
   @@map("campo_documento")
 }

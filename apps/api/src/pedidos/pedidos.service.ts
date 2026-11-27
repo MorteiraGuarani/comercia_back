@@ -71,6 +71,7 @@ import {
 import type {
   DatosAlmacenUsuario,
   DocumentoSap,
+  FacturaSapMarcada,
   PedidoSap,
 } from './interfaces/pedido-sap.interface';
 import type { CredencialesSap } from './interfaces/service-layer.interface';
@@ -128,6 +129,7 @@ const contiene = (texto: string) => ({
 const SELECT_DOCUMENTO = {
   id: true,
   enviadoSap: true,
+  facturaSap: true,
   DocNum: true,
   DocDate: true,
   DocDueDate: true,
@@ -209,10 +211,11 @@ const fechaSap = (fecha: Date) =>
 function aDocumento(
   d: Prisma.CampoDocumentoGetPayload<{ select: typeof SELECT_DOCUMENTO }>,
 ): DocumentoSap {
-  const { id, enviadoSap, DocNum, lineas, ...cabecera } = d;
+  const { id, enviadoSap, facturaSap, DocNum, lineas, ...cabecera } = d;
   return {
     id,
     enviadoSap,
+    facturaSap,
     docNum: DocNum,
     sap: {
       ...cabecera,
@@ -909,7 +912,11 @@ export class PedidosService {
       );
       await this.marcarEnviados(
         docs[0].pedidoId,
-        docs.map((d, i) => ({ id: d.id, DocNum: creadas[i]?.DocNum ?? null })),
+        docs.map((d, i) => ({
+          id: d.id,
+          DocNum: creadas[i]?.DocNum ?? null,
+          DocEntry: creadas[i]?.DocEntry ?? null,
+        })),
       );
     } finally {
       for (const d of docs) this.enviando.delete(d.id);
@@ -963,13 +970,13 @@ export class PedidosService {
   /** Marca enviados los documentos y, si no falta ninguno, el pedido pasa a Migrado. */
   private async marcarEnviados(
     pedidoId: number,
-    enviados: { id: number; DocNum: number | null }[],
+    enviados: { id: number; DocNum: number | null; DocEntry: number | null }[],
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      for (const { id, DocNum } of enviados)
+      for (const { id, DocNum, DocEntry } of enviados)
         await tx.campoDocumento.update({
           where: { id },
-          data: { enviadoSap: true, DocNum },
+          data: { enviadoSap: true, DocNum, DocEntry },
         });
       await tx.pedido.updateMany({
         where: { id: pedidoId, docNumSap: null },
@@ -999,15 +1006,67 @@ export class PedidosService {
       throw new ConflictException('Este documento ya se está enviando');
     this.enviando.add(id);
     try {
-      const { DocNum = null } = await this.serviceLayer.crearOrden(
-        await this.credencialesSap(empresaId),
-        documento.sap,
-      );
-      await this.marcarEnviados(pedidoId, [{ id, DocNum }]);
+      const { DocNum = null, DocEntry = null } =
+        await this.serviceLayer.crearOrden(
+          await this.credencialesSap(empresaId),
+          documento.sap,
+        );
+      await this.marcarEnviados(pedidoId, [{ id, DocNum, DocEntry }]);
       return { ...documento, enviadoSap: true, docNum: DocNum };
     } finally {
       this.enviando.delete(id);
     }
+  }
+
+  /**
+   * SAP avisa por DocEntry que facturó (o anuló la factura de) una orden. Con
+   * todas sus órdenes facturadas el pedido pasa de Migrado a Facturado.
+   */
+  async marcarFacturaSap(
+    empresaId: number,
+    docEntry: number,
+    facturaSap: boolean,
+  ): Promise<FacturaSapMarcada> {
+    return this.prisma.$transaction(async (tx) => {
+      const doc = await tx.campoDocumento.findFirst({
+        where: { empresaId, DocEntry: docEntry },
+        select: { id: true, pedidoId: true },
+      });
+      if (!doc) throw new NotFoundException('Documento no encontrado');
+      // Bloquea el pedido: dos facturas del mismo pedido a la vez no pueden dejarlo en Migrado.
+      await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${doc.pedidoId} FOR UPDATE`;
+      await tx.campoDocumento.update({
+        where: { id: doc.id },
+        data: { facturaSap },
+      });
+      const faltan = await tx.campoDocumento.count({
+        where: { pedidoId: doc.pedidoId, facturaSap: false },
+      });
+      if (facturaSap && !faltan)
+        await tx.pedido.updateMany({
+          where: { id: doc.pedidoId, estado: 'MIGRADO' },
+          data: { estado: 'FACTURADO' },
+        });
+      if (!facturaSap)
+        await tx.pedido.updateMany({
+          where: { id: doc.pedidoId, estado: 'FACTURADO' },
+          data: { estado: 'MIGRADO' },
+        });
+      const pedido = await tx.pedido.findUniqueOrThrow({
+        where: { id: doc.pedidoId },
+        select: { id: true, estado: true },
+      });
+      return {
+        ok: true,
+        docEntry,
+        facturaSap,
+        pedido: {
+          id: pedido.id,
+          numero: `PV-${pedido.id}`,
+          estado: pedido.estado,
+        },
+      };
+    });
   }
 
   private async guardarPedido(
@@ -1139,6 +1198,7 @@ export class PedidosService {
           documentos.push({
             id,
             enviadoSap: false,
+            facturaSap: false,
             docNum: null,
             sap: { ...s, U_beas_version },
           });

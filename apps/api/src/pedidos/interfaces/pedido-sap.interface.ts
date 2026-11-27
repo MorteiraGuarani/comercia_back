@@ -29,11 +29,25 @@ export interface PedidoSap {
 export interface DocumentoSap {
   id: number;
   enviadoSap: boolean;
+  /** SAP ya facturó la orden. */
+  facturaSap: boolean;
   /** Número que le asignó SAP. */
   docNum: number | null;
   /** Motivo por el que no llegó a SAP al enviarlo junto con el pedido. */
   errorSap?: string;
   sap: PedidoSap;
+}
+
+/** Respuesta a SAP al marcar la factura de una orden. */
+export interface FacturaSapMarcada {
+  ok: true;
+  docEntry: number;
+  facturaSap: boolean;
+  pedido: {
+    id: number;
+    numero: string;
+    estado: 'CARGADO' | 'MIGRADO' | 'FACTURADO' | 'ENTREGADO';
+  };
 }
 
 /** Fila de tbl_owhs que usa el armado de los documentos. */

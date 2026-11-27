@@ -21,6 +21,16 @@ Produccion: https://api.comercia.pro/api/docs
 
 Referencia del plugin: https://docs.nestjs.com/openapi/cli-plugin
 
+## Factura SAP de las órdenes de Pedidos
+
+`PATCH /api/v1/integraciones/sap/empresas/:empresaId/documentos/:docEntry/factura-sap`
+es pública por petición del usuario: no requiere sesión, token ni API key.
+Cuerpo `{"facturaSap": true}`. Busca la orden de `campo_documento` por
+`DocEntry` dentro de la empresa: 404 si no existe; si existe actualiza
+`factura_sap` y responde 200 con `{ ok, docEntry, facturaSap, pedido }`. Con
+todas sus órdenes facturadas el pedido pasa de Migrado a Facturado;
+`false` lo devuelve a Migrado.
+
 ## Catálogos ERP adicionales
 
 Estas rutas son públicas: no requieren sesión, cookie, token ni API key. La

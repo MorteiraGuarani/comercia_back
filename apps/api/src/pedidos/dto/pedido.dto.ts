@@ -146,3 +146,8 @@ export class ClientesResumenPedidosDto extends PaginacionDto {
   /** Locales de su jornada en el período: si, los que pidieron; no, los que no. */
   @IsIn(['si', 'no']) con!: 'si' | 'no';
 }
+
+export class MarcarFacturaSapDto {
+  /** true: SAP facturó la orden; false: se anuló la factura y vuelve a Migrado. */
+  @IsBoolean() facturaSap!: boolean;
+}
