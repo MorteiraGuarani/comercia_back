@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -149,5 +149,8 @@ export class ClientesResumenPedidosDto extends PaginacionDto {
 
 export class MarcarFacturaSapDto {
   /** true: SAP facturó la orden; false: se anuló la factura y vuelve a Migrado. */
-  @IsBoolean() facturaSap!: boolean;
+  // Valor crudo: la conversión implícita volvería true cualquier texto, incluso "false".
+  @Transform(({ obj }) => (obj as { facturaSap?: unknown }).facturaSap)
+  @IsBoolean()
+  facturaSap!: boolean;
 }
