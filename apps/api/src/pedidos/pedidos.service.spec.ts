@@ -1140,9 +1140,9 @@ describe('PedidosService.marcarFacturaSap', () => {
     await expect(servicio.marcarFacturaSap(2, 999, true)).rejects.toThrow(
       'Documento no encontrado',
     );
-    expect(tx.campoDocumento.findFirst.mock.calls[0][0]).toMatchObject({
-      where: { empresaId: 2, DocEntry: 999 },
-    });
+    expect(tx.campoDocumento.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { empresaId: 2, DocEntry: 999 } }),
+    );
     expect(tx.campoDocumento.update).not.toHaveBeenCalled();
   });
 
