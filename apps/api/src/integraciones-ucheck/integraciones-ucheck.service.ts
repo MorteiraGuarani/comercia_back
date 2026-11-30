@@ -18,6 +18,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AgendaUcheckDto } from './dto/agenda-ucheck.dto';
 import { MarcacionUcheckDto } from './dto/marcacion-ucheck.dto';
 import { SeguimientoUcheckDto } from './dto/seguimiento-ucheck.dto';
+import { PlanificacionUcheckDto } from './dto/planificacion-ucheck.dto';
+import { turnosPlanificados } from './utils/turnos-planificados';
+import { HORARIO_CAMPO_SELECT } from '../campo/utils/selectores';
+import {
+  rangoPaginacion,
+  respuestaPaginada,
+} from '../common/utils/paginacion';
 import {
   destinatarioCampo,
   EQUIPO_TITULAR_SELECT,
@@ -28,6 +35,15 @@ import {
 
 function correoNormalizado(correo: string) {
   return correo.trim().toLowerCase();
+}
+
+// Igual que Ucheck al emparejar empresas por nombre: sin mayúsculas ni tildes.
+function claveNombre(nombre: string) {
+  return nombre
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
 }
 
 function fechaSql(fecha: string) {
@@ -136,6 +152,112 @@ export class IntegracionesUcheckService {
           })),
         },
       })),
+    };
+  }
+
+  /**
+   * Turnos planificados del día de cada persona de campo activa de la empresa,
+   * para el presentismo de Ucheck. Pagina por persona: cada ítem trae todos sus turnos.
+   */
+  async planificacion(query: PlanificacionUcheckDto) {
+    const fecha = fechaSql(query.fecha);
+    const nombre = claveNombre(query.empresa);
+    const empresa = (
+      await this.prisma.empresa.findMany({
+        select: { id: true, nombre: true },
+        orderBy: { id: 'asc' },
+        take: 1000,
+      })
+    ).find((e) => claveNombre(e.nombre) === nombre);
+    if (!empresa)
+      throw new NotFoundException('No hay en Comercia una empresa con ese nombre');
+    const { skip, take, page, limit } = rangoPaginacion(query);
+    const where: Prisma.UsuarioWhereInput = {
+      empresaId: empresa.id,
+      isActive: true,
+      esSuperadmin: false,
+      rol: ROL_OPERATIVO,
+    };
+    const [total, usuarios] = await Promise.all([
+      this.prisma.usuario.count({ where }),
+      this.prisma.usuario.findMany({
+        where,
+        select: {
+          id: true,
+          correo: true,
+          identidadUcheck: { select: { ucheckUsuarioId: true } },
+          rol: { select: { equipoCampo: { select: EQUIPO_CAMPO_SELECT } } },
+        },
+        orderBy: { id: 'asc' },
+        skip,
+        take,
+      }),
+    ]);
+    const ids = usuarios.map((u) => u.id);
+    const cubreElDia = {
+      activo: true,
+      fechaDesde: { lte: fecha },
+      fechaHasta: { gte: fecha },
+    };
+    const horarios = {
+      where: { activo: true },
+      take: 200,
+      select: { ...HORARIO_CAMPO_SELECT, equipoCampoId: true },
+    };
+    const asignaciones = ids.length
+      ? await this.prisma.asignacionCampo.findMany({
+          where: {
+            activo: true,
+            empresaId: empresa.id,
+            fechaDesde: { lte: fecha },
+            AND: [
+              { OR: [{ fechaHasta: null }, { fechaHasta: { gte: fecha } }] },
+              {
+                OR: [
+                  { usuarioId: { in: ids } },
+                  { backups: { some: { usuarioId: { in: ids }, ...cubreElDia } } },
+                ],
+              },
+            ],
+          },
+          select: {
+            id: true,
+            usuarioId: true,
+            usuario: {
+              select: {
+                rol: { select: { equipoCampo: { select: EQUIPO_CAMPO_SELECT } } },
+              },
+            },
+            backups: { where: cubreElDia, select: { usuarioId: true }, take: 20 },
+            horarios,
+            local: {
+              select: {
+                CardCode: true,
+                CardName: true,
+                horarios: { ...horarios, where: { activo: true, asignacionId: null } },
+              },
+            },
+          },
+          orderBy: { id: 'asc' },
+          take: 5000,
+        })
+      : [];
+    const items = usuarios.map((u) => ({
+      usuario: {
+        id: u.id,
+        correo: correoNormalizado(u.correo),
+        ucheckUsuarioId: u.identidadUcheck?.ucheckUsuarioId ?? null,
+      },
+      turnos: turnosPlanificados(
+        { id: u.id, equipo: exigirEquipoCampo(u.rol?.equipoCampo) },
+        asignaciones,
+        fecha,
+      ),
+    }));
+    return {
+      empresa,
+      fecha: query.fecha,
+      ...respuestaPaginada(items, total, page, limit),
     };
   }
 
