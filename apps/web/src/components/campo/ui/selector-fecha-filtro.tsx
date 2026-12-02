@@ -154,8 +154,8 @@ export function SelectorFechaFiltro({
           <line x1="8" y1="2" x2="8" y2="6" />
           <line x1="3" y1="10" x2="21" y2="10" />
         </svg>
-        {/* Con un período fuera de los chips, el calendario dice cuál es. */}
-        {otroPeriodo ? <span className="max-w-[9rem] truncate">{valorActual.etiqueta}</span> : null}
+        {/* Con un período fuera de los chips, el calendario dice cuál es; en el celular no entra junto a los chips: solo el ícono, resaltado. */}
+        {otroPeriodo ? <span className="max-w-[9rem] truncate max-sm:hidden">{valorActual.etiqueta}</span> : null}
       </button>
 
       {abierto && (

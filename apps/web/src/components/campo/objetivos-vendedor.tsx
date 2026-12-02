@@ -152,30 +152,18 @@ const MESES = Array.from({ length: 12 }, (_, i) =>
   new Date(2000, i, 1).toLocaleDateString("es-PY", { month: "short" }).replace(".", ""),
 );
 
-/** Calendario de meses (MM/AA) hasta el mes actual. */
-function SelectorPeriodo({ periodo, onCambiar }: { periodo: string; onCambiar: (p: string) => void }) {
+/** Calendario de meses (MM/AA) hasta el mes actual. Va dentro del cuerpo del modal: flotando, el modal lo recortaba. */
+function SelectorPeriodo({ periodo, onCambiar, onCerrar }: { periodo: string; onCambiar: (p: string) => void; onCerrar: () => void }) {
   const actual = periodoObjetivos(fechaEnZonaIso(new Date()));
   const anioActual = 2000 + Number(actual.slice(3));
-  const [abierto, setAbierto] = useState(false);
   const [anio, setAnio] = useState(2000 + Number(periodo.slice(3)));
   return (
-    <div className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setAbierto((v) => !v)}
-        aria-expanded={abierto}
-        aria-label="Elegir período"
-        title="Elegir período"
-        className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl border border-line bg-surface-raised text-accent-ink transition hover:border-accent-ink hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <IconoCalendario className="h-5 w-5" />
-      </button>
-      {abierto ? (
         <div
+          id="objetivos-periodo"
           role="dialog"
           aria-label="Período"
-          onKeyDown={(e) => e.key === "Escape" && setAbierto(false)}
-          className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-line bg-surface-raised p-3 shadow-lg"
+          onKeyDown={(e) => e.key === "Escape" && onCerrar()}
+          className="mb-3 rounded-xl border border-line bg-surface-raised p-3 sm:ml-auto sm:w-64"
         >
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label="Año anterior" onClick={() => setAnio((a) => a - 1)}
@@ -195,7 +183,7 @@ function SelectorPeriodo({ periodo, onCambiar }: { periodo: string; onCambiar: (
               const elegido = valor === periodo;
               return (
                 <button key={valor} type="button" disabled={futuro} aria-pressed={elegido}
-                  onClick={() => { onCambiar(valor); setAbierto(false); }}
+                  onClick={() => { onCambiar(valor); onCerrar(); }}
                   className={`min-h-10 cursor-pointer rounded-lg text-sm font-semibold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40 ${
                     elegido ? "bg-brand-800 text-white dark:bg-brand-700" : "text-foreground hover:bg-surface-soft"
                   }`}>
@@ -205,14 +193,13 @@ function SelectorPeriodo({ periodo, onCambiar }: { periodo: string; onCambiar: (
             })}
           </div>
         </div>
-      ) : null}
-    </div>
   );
 }
 
 /** Detalle de Objetivos: avance general compacto y desglose por línea, de cualquier mes. */
 export function ObjetivosVendedor({ inicial, cerrar }: { inicial: ObjetivosEmpleado; cerrar: () => void }) {
   const [periodo, setPeriodo] = useState(inicial.periodo);
+  const [eligiendoMes, setEligiendoMes] = useState(false);
   const [orden, setOrden] = useState<"venta" | "avance">("venta");
   const [cargados, setCargados] = useState<Record<string, ObjetivosEmpleado>>({ [inicial.periodo]: inicial });
   // Por período: volver a un mes que falló muestra su error sin limpiar nada en el efecto.
@@ -254,10 +241,23 @@ export function ObjetivosVendedor({ inicial, cerrar }: { inicial: ObjetivosEmple
             <p className="text-[11px] font-bold uppercase tracking-wide text-brand-600 dark:text-brand-200">Desglose por línea</p>
             <p className="truncate text-base font-extrabold text-foreground sm:text-lg">{titulo}</p>
           </div>
-          <SelectorPeriodo periodo={periodo} onCambiar={setPeriodo} />
+          <button
+            type="button"
+            onClick={() => setEligiendoMes((v) => !v)}
+            aria-expanded={eligiendoMes}
+            aria-controls="objetivos-periodo"
+            aria-label="Elegir período"
+            title="Elegir período"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-surface-raised text-accent-ink transition hover:border-accent-ink hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <IconoCalendario className="h-5 w-5" />
+          </button>
         </div>
       }
     >
+      {eligiendoMes ? (
+        <SelectorPeriodo periodo={periodo} onCambiar={setPeriodo} onCerrar={() => setEligiendoMes(false)} />
+      ) : null}
       {error ? (
         <p className={errorBox}>{error}</p>
       ) : !datos ? (
