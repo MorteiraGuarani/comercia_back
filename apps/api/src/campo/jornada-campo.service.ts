@@ -702,6 +702,7 @@ export class JornadaCampoService {
           nombre: true,
           requiereFotos: true,
           fotosObligatorias: true,
+          cantidadFotos: true,
           version: true,
           descripcion: true,
           categoria: true,
@@ -729,9 +730,11 @@ export class JornadaCampoService {
         const tieneAntes = fotos.some((f) => f.momento === 'ANTES');
         const tieneDespues = fotos.some((f) => f.momento === 'DESPUES');
 
-        if (!tieneAntes || !tieneDespues) {
+        if (tarea.cantidadFotos === 1 ? !tieneDespues : !tieneAntes || !tieneDespues) {
           throw new BadRequestException(
-            'Debes subir foto antes y después para completar esta tarea',
+            tarea.cantidadFotos === 1
+              ? 'Debes subir la foto para completar esta tarea'
+              : 'Debes subir foto antes y después para completar esta tarea',
           );
         }
       }
@@ -745,7 +748,7 @@ export class JornadaCampoService {
             cumplimientoVisitaId: visitaId,
             cumplimientoTareaId: tareaId,
           },
-        })) >= 2;
+        })) >= tarea.cantidadFotos;
 
       await tx.cumplimientoCampo.upsert({
         where: { visitaId_tareaId: { visitaId, tareaId } },

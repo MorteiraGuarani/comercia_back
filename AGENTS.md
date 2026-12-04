@@ -119,8 +119,10 @@
   Conserva topes de seguridad (`LIMITE_PRODUCTOS_COPIA`, `LIMITE_LOCALES_COPIA`)
   y responde 413 en vez de truncar.
 - **Excepción**: `GET /campo/organigrama` devuelve el árbol completo (un
-  organigrama no se pagina): toda la empresa para superadmin, la cadena del
-  líder para quien tiene Presentismo. Tope de 2000 personas y 413 en vez de truncar.
+  organigrama no se pagina): toda la empresa para superadmin y para quien tiene
+  Recursos humanos · Organigrama (rol RRHH); solo su rama para Administración ·
+  Organigrama; la cadena del líder para quien tiene Presentismo. Se apaga por
+  empresa (`empresas.organigrama_activo`). Tope de 2000 personas y 413 en vez de truncar.
 - **Excepción**: `GET /campo/ubicaciones/equipo` (última posición de hoy de cada
   persona para el mapa en vivo) y `GET /campo/ubicaciones/recorrido/:usuarioId`
   (los puntos de un día, o de hasta 7 con `dias`, para trazarlo) se entregan

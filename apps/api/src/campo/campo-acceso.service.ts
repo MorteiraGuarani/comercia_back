@@ -144,12 +144,22 @@ export class CampoAccesoService {
     }
   }
   /**
-   * Administración · Organigrama (back office…): el organigrama de toda su
-   * empresa; null si el rol no tiene la página.
+   * Recursos humanos · Organigrama: el organigrama de toda su empresa; null
+   * si el rol no tiene la página.
    */
   organigramaEmpresa(usuarioId: number) {
+    return this.paginaONull(usuarioId, 'rrhh', 'organigrama');
+  }
+  /**
+   * Administración · Organigrama (gerencia, back office…): solo su rama, él y
+   * quienes dependen de él; null si el rol no tiene la página.
+   */
+  organigramaRama(usuarioId: number) {
+    return this.paginaONull(usuarioId, 'administracion', 'organigrama');
+  }
+  private paginaONull(usuarioId: number, modulo: string, pagina: string) {
     return this.plataforma
-      .exigirAccesoPagina(usuarioId, 'administracion', 'organigrama')
+      .exigirAccesoPagina(usuarioId, modulo, pagina)
       .catch((error: unknown) => {
         if (error instanceof ForbiddenException) return null;
         throw error;

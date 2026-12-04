@@ -12,6 +12,8 @@ export interface EmpresaAdmin extends Empresa {
   tieneSapContrasenia: boolean;
   /** Días antes del vencimiento en que avisa el inventario. */
   diasAvisoVencimiento: number;
+  /** Apagado, nadie de la empresa ve el organigrama (salvo superadmin y Admin TI). */
+  organigramaActivo: boolean;
   padre: { id: number; nombre: string } | null;
   usuariosCount: number;
   hijasCount: number;

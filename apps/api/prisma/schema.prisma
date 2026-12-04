@@ -46,6 +46,8 @@ model Empresa {
   categoriasCampo CategoriaCampo[]
   // Días antes del vencimiento en que se avisa por inventario de campo.
   diasAvisoVencimiento Int @default(5) @map("dias_aviso_vencimiento")
+  // Apagado, nadie de la empresa ve el organigrama (salvo superadmin y Admin TI).
+  organigramaActivo Boolean @default(true) @map("organigrama_activo")
   id                  Int                       @id @default(autoincrement())
   nombre              String                    @unique
   dbName              String?                   @map("db_name")
@@ -784,6 +786,8 @@ model TareaCampo {
   activo            Boolean             @default(true)
   requiereFotos     Boolean             @default(false) @map("requiere_fotos")
   fotosObligatorias Boolean             @default(false) @map("fotos_obligatorias")
+  /// 2 = foto de antes y de después; 1 = una sola foto (se guarda como DESPUES).
+  cantidadFotos     Int                 @default(2) @map("cantidad_fotos")
   categoria         String              @default("Relevamiento") @db.VarChar(60)
   estado            EstadoTareaCampo    @default(ABIERTA)
   esObligatoria     Boolean             @default(false) @map("es_obligatoria")

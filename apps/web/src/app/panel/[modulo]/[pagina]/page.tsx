@@ -139,7 +139,11 @@ export default function PaginaModulo({
         <UsuariosPanel soloSuperadmin={false} />
       </div>
     );
-  if (modulo === "administracion" && pagina === "organigrama")
+  // Administración: su rama; Recursos humanos: toda la empresa (lo decide la API).
+  if (
+    (modulo === "administracion" || modulo === "rrhh") &&
+    pagina === "organigrama"
+  )
     return <OrganigramaPanel />;
 
   // MÓDULO: MI JORNADA (IMPULSADOR / REPOSITOR DE CAMPO)

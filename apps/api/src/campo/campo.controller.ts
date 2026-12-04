@@ -756,6 +756,11 @@ export class CampoController {
 
   @Get('organigrama')
   @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Organigrama con el estado de hoy de cada persona',
+    description:
+      'Árbol completo, sin paginar (tope 2000, 413 si se supera). Superadmin y Admin TI: toda la empresa elegida. Recursos humanos · Organigrama: toda su empresa. Administración · Organigrama: solo su rama (él y quienes dependen de él). Sin esas páginas, el líder con Presencias del equipo ve su cadena. 403 si la empresa tiene el organigrama apagado.',
+  })
   organigrama(@Req() r: RequestConUsuario, @Query() q: ConsultaOrganigramaDto) {
     return this.organigramaService.organigrama(r.usuarioId, q);
   }

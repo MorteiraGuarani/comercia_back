@@ -152,6 +152,7 @@ export function TareasPanel() {
       localIds,
       requiereFotos: t?.requiereFotos ?? false,
       fotosObligatorias: t?.fotosObligatorias ?? false,
+      cantidadFotos: t?.cantidadFotos ?? 2,
     });
   }
 
@@ -407,9 +408,7 @@ export function TareasPanel() {
                       </td>
                       <td className="p-4 text-muted">
                         {tarea.requiereFotos
-                          ? tarea.fotosObligatorias
-                            ? "Antes y después · obligatorias"
-                            : "Antes y después · opcionales"
+                          ? `${tarea.cantidadFotos === 1 ? "Una foto" : "Antes y después"} · ${tarea.fotosObligatorias ? "obligatorias" : "opcionales"}`
                           : "Sin fotos"}
                       </td>
                       <td className="p-4 text-muted">
@@ -679,7 +678,20 @@ export function TareasPanel() {
               </label>
 
               {form.requiereFotos && (
-                <div className="pl-6 pt-1">
+                <div className="pl-6 pt-1 space-y-2">
+                  <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+                    Fotos por tarea
+                    <select
+                      value={form.cantidadFotos ?? 2}
+                      onChange={(e) =>
+                        setForm({ ...form, cantidadFotos: Number(e.target.value) })
+                      }
+                      className="min-h-9 rounded-lg border border-[#DAD5C9] bg-white px-2 text-xs"
+                    >
+                      <option value={2}>Dos: antes y después</option>
+                      <option value={1}>Una sola foto</option>
+                    </select>
+                  </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -693,8 +705,8 @@ export function TareasPanel() {
                       className="w-4 h-4 rounded border-[#DAD5C9] text-[#8B2635]"
                     />
                     <span className="text-xs font-semibold text-[#8B2635]">
-                      Fotos Obligatorias (No se puede marcar completada sin foto
-                      antes y después)
+                      Fotos Obligatorias (No se puede marcar completada sin{" "}
+                      {form.cantidadFotos === 1 ? "la foto" : "foto antes y después"})
                     </span>
                   </label>
                 </div>

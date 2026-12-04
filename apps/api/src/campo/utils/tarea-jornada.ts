@@ -13,6 +13,7 @@ export const TAREA_JORNADA_SELECT = {
   descripcion: true,
   requiereFotos: true,
   fotosObligatorias: true,
+  cantidadFotos: true,
   categoria: true,
   esObligatoria: true,
 } as const;
@@ -36,6 +37,7 @@ export function camposTareaJornada(t: TareaJornada): TareaJornada {
     descripcion: t.descripcion,
     requiereFotos: t.requiereFotos,
     fotosObligatorias: t.fotosObligatorias,
+    cantidadFotos: t.cantidadFotos,
     categoria: t.categoria,
     esObligatoria: t.esObligatoria,
   };

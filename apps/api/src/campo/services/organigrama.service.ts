@@ -30,8 +30,9 @@ const hora = (fecha: Date) =>
   });
 
 /**
- * Quién está a cargo de quién y qué pasa hoy con cada uno. El superadmin ve
- * toda la empresa (con inactivos); un líder con Presentismo, su cadena.
+ * Quién está a cargo de quién y qué pasa hoy con cada uno. El superadmin y
+ * RRHH ven toda la empresa (con inactivos); Administración · Organigrama, su
+ * rama; un líder con Presentismo, su cadena.
  */
 @Injectable()
 export class OrganigramaService {
@@ -51,10 +52,15 @@ export class OrganigramaService {
         isActive: true,
         esSuperadmin: true,
         rol: { select: { esAdminTi: true } },
+        empresa: { select: { organigramaActivo: true } },
       },
     });
     const superadmin =
       !!yo?.isActive && (yo.esSuperadmin || !!yo.rol?.esAdminTi);
+    if (!superadmin && yo?.empresa.organigramaActivo === false)
+      throw new ForbiddenException(
+        'El organigrama no está activo en tu empresa',
+      );
     let empresaId: number;
     let raizId: number | null = null;
     let ids: number[] | null = null;
@@ -63,12 +69,18 @@ export class OrganigramaService {
       : await this.acceso.organigramaEmpresa(usuarioId);
     if (superadmin) empresaId = q.empresaId ?? yo.empresaId;
     else if (empresaCompleta) {
-      // Administración · Organigrama: toda su empresa, nunca otra.
-      if (q.empresaId !== undefined && q.empresaId !== empresaCompleta.empresaId)
+      // Recursos humanos · Organigrama: toda su empresa, nunca otra.
+      if (
+        q.empresaId !== undefined &&
+        q.empresaId !== empresaCompleta.empresaId
+      )
         throw new ForbiddenException('Sin acceso a esa empresa');
       empresaId = empresaCompleta.empresaId;
     } else {
-      const lider = await this.acceso.gestionar(usuarioId, 'visitas');
+      // Administración · Organigrama: solo su rama. Si no, el líder con
+      // Presencias del equipo ve su cadena.
+      const rama = await this.acceso.organigramaRama(usuarioId);
+      const lider = rama ?? (await this.acceso.gestionar(usuarioId, 'visitas'));
       if (q.empresaId !== undefined && q.empresaId !== lider.empresaId)
         throw new ForbiddenException('Sin acceso a esa empresa');
       empresaId = lider.empresaId;
@@ -83,7 +95,7 @@ export class OrganigramaService {
             lider.id,
             empresaId,
           )),
-          ...(lider.gestor
+          ...(!rama && lider.gestor
             ? await obtenerEquipoCompleto(this.prisma, lider.id)
             : []),
         ]),

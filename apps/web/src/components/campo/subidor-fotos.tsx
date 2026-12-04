@@ -20,6 +20,8 @@ interface SubidorFotosProps {
   visitaId: number;
   tareaId: number;
   obligatorio: boolean;
+  /** La tarea pide una sola foto: se guarda como DESPUES. */
+  unaFoto?: boolean;
   onFotosActualizadas: () => void;
   /** Tarea ya terminada: sus fotos ya no se quitan. */
   completada?: boolean;
@@ -29,9 +31,13 @@ export function SubidorFotos({
   visitaId,
   tareaId,
   obligatorio,
+  unaFoto = false,
   completada = false,
   onFotosActualizadas,
 }: SubidorFotosProps) {
+  const momentos: readonly MomentoFoto[] = unaFoto
+    ? ["DESPUES"]
+    : ["ANTES", "DESPUES"];
   const { usuario } = usePanel();
   const [fotos, setFotos] = useState<FotosTareaResponse | null>(null);
   const [previews, setPreviews] = useState<
@@ -117,14 +123,16 @@ export function SubidorFotos({
   // Quita las dos fotos subidas de una vez (no las pendientes de envío del equipo).
   async function limpiar() {
     if (operacion || !fotos) return;
-    const subidas = (["ANTES", "DESPUES"] as const).filter((m) =>
+    const subidas = momentos.filter((m) =>
       m === "ANTES" ? fotos.antes : fotos.despues,
     );
     if (
       !subidas.length ||
       !(await confirmar({
         titulo: "Limpiar fotos",
-        mensaje: "¿Quitar las fotos del antes y del después?",
+        mensaje: unaFoto
+          ? "¿Quitar la foto?"
+          : "¿Quitar las fotos del antes y del después?",
         textoConfirmar: "Limpiar",
         peligro: true,
       }))
@@ -219,9 +227,13 @@ export function SubidorFotos({
         />
       )}
       <p className="text-sm text-muted">
-        {obligatorio
-          ? "Subí ambas fotos antes de completar la tarea."
-          : "Podés adjuntar fotos del antes y del después."}
+        {unaFoto
+          ? obligatorio
+            ? "Subí la foto antes de completar la tarea."
+            : "Podés adjuntar una foto."
+          : obligatorio
+            ? "Subí ambas fotos antes de completar la tarea."
+            : "Podés adjuntar fotos del antes y del después."}
       </p>
       {error && (
         <p
@@ -246,10 +258,10 @@ export function SubidorFotos({
           </p>
         )
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3">
-          {(["ANTES", "DESPUES"] as const).map((momento) => {
+        <div className={`grid min-w-0 gap-3 ${unaFoto ? "grid-cols-1" : "grid-cols-2"}`}>
+          {momentos.map((momento) => {
             const foto = momento === "ANTES" ? fotos.antes : fotos.despues;
-            const nombre = momento === "ANTES" ? "Antes" : "Después";
+            const nombre = unaFoto ? "Foto" : momento === "ANTES" ? "Antes" : "Después";
             return (
               <div
                 key={momento}

@@ -212,6 +212,7 @@ export function TareasDeLocal({
             visitaId={visita.id}
             tareaId={fotos.id}
             obligatorio={fotos.fotosObligatorias}
+            unaFoto={fotos.cantidadFotos === 1}
             completada={hecha(fotos)}
             onFotosActualizadas={lista.refrescar}
           />

@@ -90,6 +90,8 @@ export interface TareaCampo {
   fechaHasta: string | null;
   requiereFotos: boolean;
   fotosObligatorias: boolean;
+  /** 2 = antes y después; 1 = una sola foto. Sin el dato, 2. */
+  cantidadFotos?: number;
   categoria?: string;
   esObligatoria?: boolean;
   estado?: "ABIERTA" | "CERRADA" | "CANCELADA";
@@ -191,6 +193,8 @@ export interface TareaJornadaCampo {
   descripcion: string;
   requiereFotos: boolean;
   fotosObligatorias: boolean;
+  /** 2 = antes y después; 1 = una sola foto. Sin el dato, 2. */
+  cantidadFotos?: number;
   categoria?: string;
   esObligatoria?: boolean;
   visitasCompletadas: number[];
@@ -226,6 +230,8 @@ export interface FormTareaCampo {
   localIds: string[];
   requiereFotos: boolean;
   fotosObligatorias: boolean;
+  /** 2 = antes y después; 1 = una sola foto. Sin el dato, 2. */
+  cantidadFotos?: number;
   categoria?: string;
   esObligatoria?: boolean;
   estado?: "ABIERTA" | "CERRADA" | "CANCELADA";

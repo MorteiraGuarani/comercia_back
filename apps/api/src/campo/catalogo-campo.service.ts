@@ -590,6 +590,7 @@ export class CatalogoCampoService {
       todosLocales: dto.todosLocales,
       requiereFotos: dto.requiereFotos,
       fotosObligatorias: dto.fotosObligatorias,
+      cantidadFotos: dto.cantidadFotos,
       categoria: dto.categoria ?? 'Góndola',
       esObligatoria: dto.esObligatoria ?? false,
       ...(dto.estado ? { estado: dto.estado } : {}),

@@ -32,6 +32,7 @@ const SELECT_EMPRESA_ADMIN = {
   // Solo para saber si está cargada; aEmpresaAdminDto no la devuelve.
   sapContrasenia: true,
   diasAvisoVencimiento: true,
+  organigramaActivo: true,
   padre: { select: { id: true, nombre: true } },
   _count: {
     select: {
@@ -52,6 +53,7 @@ function aEmpresaAdminDto(empresa: EmpresaAdminFila): EmpresaAdminDto {
     sapUsuario: empresa.sapUsuario,
     tieneSapContrasenia: !!empresa.sapContrasenia,
     diasAvisoVencimiento: empresa.diasAvisoVencimiento,
+    organigramaActivo: empresa.organigramaActivo,
     padre: empresa.padre,
     usuariosCount: empresa._count.usuarios,
     hijasCount: empresa._count.hijas,
@@ -130,6 +132,7 @@ export class AdminEmpresasService {
           sapUsuario: dto.sapUsuario ?? null,
           sapContrasenia: dto.sapContrasenia || null,
           diasAvisoVencimiento: dto.diasAvisoVencimiento,
+          organigramaActivo: dto.organigramaActivo,
         },
         select: SELECT_EMPRESA_ADMIN,
       });
@@ -171,6 +174,7 @@ export class AdminEmpresasService {
           // Vacía u omitida conserva la actual.
           sapContrasenia: dto.sapContrasenia || undefined,
           diasAvisoVencimiento: dto.diasAvisoVencimiento,
+          organigramaActivo: dto.organigramaActivo,
         },
         select: SELECT_EMPRESA_ADMIN,
       });

@@ -3,6 +3,7 @@ export interface DatosVersionTarea {
   descripcion?: string;
   requiereFotos: boolean;
   fotosObligatorias: boolean;
+  cantidadFotos?: number;
   categoria?: string;
   esObligatoria?: boolean;
   version?: number;

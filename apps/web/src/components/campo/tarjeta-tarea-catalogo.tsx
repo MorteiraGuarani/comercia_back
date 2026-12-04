@@ -259,9 +259,7 @@ export function HojaInstruccionTarea({
 }) {
   const categoria = categoriaDe(t);
   const fotos = t.requiereFotos
-    ? t.fotosObligatorias
-      ? "Antes y después · obligatorias"
-      : "Antes y después · opcionales"
+    ? `${t.cantidadFotos === 1 ? "Una foto" : "Antes y después"} · ${t.fotosObligatorias ? "obligatorias" : "opcionales"}`
     : "No pide fotos";
   return (
     <Modal titulo={t.nombre} abierto onCerrar={cerrar} hojaMovil ancho="lg">

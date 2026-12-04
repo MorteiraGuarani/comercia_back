@@ -159,6 +159,8 @@ export class TareaCampoDto extends VigenciaCampoDto {
   @IsBoolean() activo = true;
   @IsBoolean() requiereFotos = false;
   @IsBoolean() fotosObligatorias = false;
+  /** 2 = antes y después; 1 = una sola foto. */
+  @IsInt() @IsIn([1, 2]) cantidadFotos = 2;
   @IsOptional() @IsString() @MaxLength(60) categoria?: string;
   @IsOptional() @IsBoolean() esObligatoria?: boolean;
   @IsOptional() @IsEnum(EstadoTareaCampo) estado?: EstadoTareaCampo;

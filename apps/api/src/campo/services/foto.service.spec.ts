@@ -33,7 +33,7 @@ describe('Evidencias antes de completar una tarea', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-09-17T10:30:00-03:00')),
   );
   afterEach(() => jest.useRealTimers());
-  function contexto(obligatorias = true) {
+  function contexto(obligatorias = true, cantidadFotos = 2) {
     const fotos: { momento: string }[] = [];
     const prisma = {
       visitaCampo: {
@@ -63,6 +63,7 @@ describe('Evidencias antes de completar una tarea', () => {
           nombre: 'Ordenar góndola',
           requiereFotos: true,
           fotosObligatorias: obligatorias,
+          cantidadFotos,
         }),
       },
       cumplimientoCampo: {
@@ -129,6 +130,23 @@ describe('Evidencias antes de completar una tarea', () => {
         update: {},
       }),
     );
+    await expect(jornada.completar(1, 20, 40)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await servicioFotos.subir(1, 10, 20, 40, MomentoFotoDto.DESPUES, archivo);
+    await expect(jornada.completar(1, 20, 40)).resolves.toEqual({ ok: true });
+    expect(prisma.cumplimientoCampo.upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        update: { fotosValidadas: true, completadaAt: expect.any(Date) },
+      }),
+    );
+  });
+
+  it('con una sola foto completa con la de después y rechaza la de antes', async () => {
+    const { prisma, servicioFotos, jornada, archivo } = contexto(true, 1);
+    await expect(
+      servicioFotos.subir(1, 10, 20, 40, MomentoFotoDto.ANTES, archivo),
+    ).rejects.toBeInstanceOf(BadRequestException);
     await expect(jornada.completar(1, 20, 40)).rejects.toBeInstanceOf(
       BadRequestException,
     );

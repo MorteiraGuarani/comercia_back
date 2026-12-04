@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -57,6 +58,10 @@ export class CrearEmpresaAdminDto extends DatosSapEmpresaDto {
   @Min(1)
   @Max(90)
   diasAvisoVencimiento?: number;
+  /** Apagado, nadie de la empresa ve el organigrama (salvo superadmin y Admin TI). */
+  @IsOptional()
+  @IsBoolean()
+  organigramaActivo?: boolean;
 }
 
 export class ActualizarEmpresaAdminDto extends DatosSapEmpresaDto {
@@ -85,4 +90,8 @@ export class ActualizarEmpresaAdminDto extends DatosSapEmpresaDto {
   @Min(1)
   @Max(90)
   diasAvisoVencimiento?: number;
+  /** Apagado, nadie de la empresa ve el organigrama (salvo superadmin y Admin TI). */
+  @IsOptional()
+  @IsBoolean()
+  organigramaActivo?: boolean;
 }

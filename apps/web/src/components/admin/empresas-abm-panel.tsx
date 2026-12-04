@@ -22,6 +22,7 @@ interface FormEmpresa {
   sapUsuario: string;
   sapContrasenia: string;
   diasAvisoVencimiento: string;
+  organigramaActivo: boolean;
 }
 
 const FORM_INICIAL: FormEmpresa = {
@@ -30,6 +31,7 @@ const FORM_INICIAL: FormEmpresa = {
   sapUsuario: "",
   sapContrasenia: "",
   diasAvisoVencimiento: "5",
+  organigramaActivo: true,
 };
 
 const CAMPOS_SAP = [
@@ -150,6 +152,7 @@ export function EmpresasAbmPanel() {
             sapUsuario: empresa.sapUsuario ?? "",
             sapContrasenia: "",
             diasAvisoVencimiento: String(empresa.diasAvisoVencimiento),
+            organigramaActivo: empresa.organigramaActivo,
           },
     );
     setError(null);
@@ -177,6 +180,7 @@ export function EmpresasAbmPanel() {
               ? { sapContrasenia: form.sapContrasenia }
               : {}),
             diasAvisoVencimiento: Number(form.diasAvisoVencimiento),
+            organigramaActivo: form.organigramaActivo,
           }),
         },
       );
@@ -371,6 +375,20 @@ export function EmpresasAbmPanel() {
               }
               className={inputBase}
             />
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.organigramaActivo}
+              onChange={(evento) =>
+                setForm((actual) => ({
+                  ...actual,
+                  organigramaActivo: evento.target.checked,
+                }))
+              }
+              className="h-4 w-4 accent-brand-700"
+            />
+            Organigrama activo
           </label>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {CAMPOS_SAP.map(([campo, etiqueta, ejemplo]) => (

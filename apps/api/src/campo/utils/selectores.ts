@@ -48,6 +48,7 @@ export const TAREA_CAMPO_SELECT = {
   fechaHasta: true,
   requiereFotos: true,
   fotosObligatorias: true,
+  cantidadFotos: true,
   categoria: true,
   esObligatoria: true,
   estado: true,

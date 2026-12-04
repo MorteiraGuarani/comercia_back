@@ -79,6 +79,9 @@ export class FotoService {
     if (!tarea.requiereFotos) {
       throw new BadRequestException('Esta tarea no admite fotos');
     }
+    if (tarea.cantidadFotos === 1 && momento === MomentoFotoDto.ANTES) {
+      throw new BadRequestException('Esta tarea lleva una sola foto');
+    }
     // Crear un borrador para las evidencias, sin contabilizar una tarea cumplida.
     await prepararEvidencia(
       this.prisma,

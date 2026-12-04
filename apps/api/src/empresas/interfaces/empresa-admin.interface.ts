@@ -6,6 +6,7 @@ export interface EmpresaAdminFila {
   sapUsuario: string | null;
   sapContrasenia: string | null;
   diasAvisoVencimiento: number;
+  organigramaActivo: boolean;
   padre: { id: number; nombre: string } | null;
   _count: {
     usuarios: number;
@@ -24,6 +25,7 @@ export interface EmpresaAdminDto {
   /** La contraseña de SAP nunca sale por la API: solo si está cargada. */
   tieneSapContrasenia: boolean;
   diasAvisoVencimiento: number;
+  organigramaActivo: boolean;
   padre: { id: number; nombre: string } | null;
   usuariosCount: number;
   hijasCount: number;

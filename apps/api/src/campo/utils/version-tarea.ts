@@ -30,6 +30,9 @@ export function datosTareaRegistrada<T extends DatosVersionTarea>(
     const valor = detalle[campo] ?? detalle[anterior];
     if (typeof valor === 'boolean') copia[campo] = valor;
   }
+  // Las versiones anteriores a la opción pedían antes y después.
+  if ('cantidadFotos' in actual)
+    copia.cantidadFotos = detalle.cantidadFotos === 1 ? 1 : 2;
   if (version !== undefined) copia.version = version;
   return copia;
 }

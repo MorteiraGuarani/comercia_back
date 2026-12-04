@@ -19,6 +19,7 @@ export class MiPlataformaService {
         isActive: true,
         esSuperadmin: true,
         rol: { select: { esAdminTi: true } },
+        empresa: { select: { organigramaActivo: true } },
       },
     });
     if (!usuario || !usuario.isActive) {
@@ -62,6 +63,12 @@ export class MiPlataformaService {
         .map((em) => {
           const paginas = em.modulo.paginas
             .filter((p) => {
+              // Organigrama apagado en la empresa: no aparece en ningún módulo.
+              if (
+                p.ruta === 'organigrama' &&
+                !usuario.empresa.organigramaActivo
+              )
+                return false;
               if (em.todasLasPaginas) {
                 return true;
               }
