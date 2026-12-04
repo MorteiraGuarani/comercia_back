@@ -138,7 +138,13 @@ function Cambios({ r, id }: { r: RegistroAuditoria; id: string }) {
  * humanos · Auditoría, con filtros por persona afectada, equipo, rol y autor.
  */
 export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
-  const vacios = rrhh ? SIN_FILTROS_RRHH : SIN_FILTROS;
+  // RRHH arranca en el día de hoy; Limpiar vuelve a eso.
+  const [vacios] = useState<FiltrosAuditoria>(() => {
+    const hoy = fechaEnZonaIso(new Date());
+    return rrhh ? { ...SIN_FILTROS_RRHH, desde: hoy, hasta: hoy } : SIN_FILTROS;
+  });
+  // null: lo decide el ancho (ocultos en mobile, visibles en desktop) hasta que se toque.
+  const [verFiltros, setVerFiltros] = useState<boolean | null>(null);
   const [filtros, setFiltros] = useState<FiltrosAuditoria>(vacios);
   const [aplicados, setAplicados] = useState<FiltrosAuditoria>(vacios);
   const [abierto, setAbierto] = useState<number | null>(null);
@@ -147,7 +153,7 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
   const consulta = consultaAuditoria(aplicados);
   const base = rrhh ? "/rrhh/auditoria" : "/admin/auditoria";
   const lista = useListaCampo<RegistroAuditoria>(`${base}${consulta ? `?${consulta}` : ""}`, 0, rrhh ? 25 : 7);
-  const empresaOpciones = aplicados.empresaId ?? "";
+  const empresaOpciones = filtros.empresaId ?? "";
   useEffect(() => {
     if (!rrhh) return;
     let vigente = true;
@@ -180,22 +186,50 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
   const buscar = (e: FormEvent) => {
     e.preventDefault();
     aplicar(filtros);
+    if (rrhh) setVerFiltros(false);
   };
   const alternar = (id: number) => setAbierto((a) => (a === id ? null : id));
-  // Los selects filtran al elegir; fechas y texto, con Buscar.
-  const elegir = (c: Partial<FiltrosAuditoria>) => {
-    const f = { ...filtros, ...c };
-    setFiltros(f);
-    aplicar(f);
-  };
   const periodo = (dias: number) => {
     const hoy = fechaEnZonaIso(new Date());
-    elegir({ desde: agregarDiasIso(hoy, 1 - dias), hasta: hoy });
+    cambiar({ desde: agregarDiasIso(hoy, 1 - dias), hasta: hoy });
   };
+  const filtrosVisibles =
+    verFiltros === null ? "hidden md:grid" : verFiltros ? "grid" : "hidden";
 
   return (
     <section className="min-w-0 w-full space-y-4" aria-label="Log de auditoría">
-      <form onSubmit={buscar} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {rrhh ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-controls="auditoria-filtros"
+            onClick={() => setVerFiltros((v) => !(v ?? window.matchMedia("(min-width: 768px)").matches))}
+            className={`${btnGhost} inline-flex min-h-11 items-center gap-2 whitespace-nowrap`}
+          >
+            <IconoChevronAbajo
+              className={`h-4 w-4 transition-transform ${verFiltros === null ? "md:rotate-180" : verFiltros ? "rotate-180" : ""}`}
+            />
+            {verFiltros === null ? (
+              <>
+                <span className="md:hidden">Mostrar filtros</span>
+                <span className="hidden md:inline">Ocultar filtros</span>
+              </>
+            ) : verFiltros ? (
+              "Ocultar filtros"
+            ) : (
+              "Mostrar filtros"
+            )}
+          </button>
+          <span className="whitespace-nowrap rounded-lg border border-line bg-surface-raised px-3 py-2 font-mono text-xs font-semibold text-foreground">
+            {lista.datos?.total ?? "—"} registros
+          </span>
+        </div>
+      ) : null}
+      <form
+        id={rrhh ? "auditoria-filtros" : undefined}
+        onSubmit={buscar}
+        className={`${rrhh ? filtrosVisibles : "grid"} min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5`}
+      >
         <label className={labelBase}>
           Desde
           <input type="date" className={inputBase} value={filtros.desde} max={filtros.hasta || undefined} onChange={(e) => cambiar({ desde: e.target.value })} />
@@ -220,39 +254,35 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
           valor={filtros.entidad}
           todos="Todas"
           opciones={(rrhh ? (opciones?.entidades ?? []) : ENTIDADES_AUDITORIA).map((e) => ({ valor: e, texto: e }))}
-          onChange={(entidad) => (rrhh ? elegir({ entidad }) : cambiar({ entidad }))}
+          onChange={(entidad) => cambiar({ entidad })}
         />
         <Elegir
           texto="Acción"
           valor={filtros.accion}
           todos="Todas"
           opciones={ACCIONES_AUDITORIA.map((a) => ({ valor: a.valor, texto: a.texto }))}
-          onChange={(v) => {
-            const accion = v as FiltrosAuditoria["accion"];
-            if (rrhh) elegir({ accion });
-            else cambiar({ accion });
-          }}
+          onChange={(v) => cambiar({ accion: v as FiltrosAuditoria["accion"] })}
         />
         {rrhh ? (
           <>
-            <Elegir texto="Persona afectada" valor={filtros.personaId ?? ""} todos="Todas" opciones={personas} onChange={(personaId) => elegir({ personaId })} />
+            <Elegir texto="Persona afectada" valor={filtros.personaId ?? ""} todos="Todas" opciones={personas} onChange={(personaId) => cambiar({ personaId })} />
             <Elegir
               texto="Equipo de la persona"
               valor={filtros.equipoId ?? ""}
               todos="Todos"
               opciones={(opciones?.equipos ?? []).map((e) => ({ valor: e.id, texto: e.activo ? e.nombre : `${e.nombre} (inactivo)` }))}
-              onChange={(equipoId) => elegir({ equipoId })}
+              onChange={(equipoId) => cambiar({ equipoId })}
             />
-            <Elegir texto="Rol de la persona" valor={filtros.rolId ?? ""} todos="Todos" opciones={roles} onChange={(rolId) => elegir({ rolId })} />
-            <Elegir texto="Hecho por" valor={filtros.autorId ?? ""} todos="Cualquiera" opciones={personas} onChange={(autorId) => elegir({ autorId })} />
-            <Elegir texto="Rol de quien lo hizo" valor={filtros.autorRolId ?? ""} todos="Todos" opciones={roles} onChange={(autorRolId) => elegir({ autorRolId })} />
+            <Elegir texto="Rol de la persona" valor={filtros.rolId ?? ""} todos="Todos" opciones={roles} onChange={(rolId) => cambiar({ rolId })} />
+            <Elegir texto="Hecho por" valor={filtros.autorId ?? ""} todos="Cualquiera" opciones={personas} onChange={(autorId) => cambiar({ autorId })} />
+            <Elegir texto="Rol de quien lo hizo" valor={filtros.autorRolId ?? ""} todos="Todos" opciones={roles} onChange={(autorRolId) => cambiar({ autorRolId })} />
             {(opciones?.empresas.length ?? 0) > 1 ? (
               <Elegir
                 texto="Empresa"
                 valor={filtros.empresaId || String(opciones?.empresaId ?? "")}
                 todos="La mía"
                 opciones={(opciones?.empresas ?? []).map((e) => ({ valor: e.id, texto: e.nombre }))}
-                onChange={(empresaId) => elegir({ empresaId, ...DE_EMPRESA })}
+                onChange={(empresaId) => cambiar({ empresaId, ...DE_EMPRESA })}
               />
             ) : null}
           </>
@@ -278,9 +308,11 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
           >
             Limpiar
           </button>
-          <span className="whitespace-nowrap rounded-lg border border-line bg-surface-raised px-3 py-2 font-mono text-xs font-semibold text-foreground">
-            {lista.datos?.total ?? "—"} registros
-          </span>
+          {rrhh ? null : (
+            <span className="whitespace-nowrap rounded-lg border border-line bg-surface-raised px-3 py-2 font-mono text-xs font-semibold text-foreground">
+              {lista.datos?.total ?? "—"} registros
+            </span>
+          )}
         </div>
       </form>
 
