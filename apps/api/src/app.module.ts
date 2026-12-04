@@ -27,6 +27,7 @@ import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { SociosNegocioModule } from './socios-negocio/socios-negocio.module';
 import { PedidosModule } from './pedidos/pedidos.module';
 import { AuditoriaModule } from './common/auditoria/auditoria.module';
+import { RrhhModule } from './rrhh/rrhh.module';
 
 const usaBaseProduccion = process.env.COMERCIA_DATABASE_TARGET === 'production';
 
@@ -81,6 +82,7 @@ if (process.env.NODE_ENV !== 'production' && !usaBaseProduccion) {
     PlataformaModule,
     UsuariosModule,
     AuditoriaModule,
+    RrhhModule,
   ],
   controllers: [AppController],
   providers: [

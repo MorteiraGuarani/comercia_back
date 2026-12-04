@@ -21,6 +21,17 @@ export const ENTIDADES_AUDITORIA = [
   'Tarea',
 ] as const;
 
+/** Lo que audita Recursos humanos: personas, sus locales y horarios, y el catálogo de campo. */
+export const ENTIDADES_AUDITORIA_RRHH = [
+  'Asignación',
+  'Horario',
+  'Usuario',
+  'Local',
+  'Tarea',
+  'Categoría',
+  'Empresa',
+] as const;
+
 // Nunca al log: contraseñas, hashes, tokens, secretos ni credenciales (sapContrasenia, password_db…).
 const SENSIBLE = /pass|hash|token|secret|contrase|clave|credencial/i;
 const IGNORADOS = new Set(['updatedAt', '_count']);

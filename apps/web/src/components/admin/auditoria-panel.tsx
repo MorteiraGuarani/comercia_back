@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { IconoChevronAbajo } from "@/components/campo/ui/iconos-campo";
 import { Paginacion } from "@/components/paginacion";
 import { SkeletonFilas } from "@/components/skeleton";
 import { btnGhost, btnPrimary, errorBox, inputBase, labelBase } from "@/components/ui";
 import { useListaCampo } from "@/hooks/use-lista-campo";
-import type { AccionAuditoria, FiltrosAuditoria, RegistroAuditoria } from "@/types/auditoria";
+import { apiFetch, ApiError } from "@/lib/api";
+import type { AccionAuditoria, FiltrosAuditoria, OpcionesAuditoriaRrhh, RegistroAuditoria } from "@/types/auditoria";
 import {
   ACCIONES_AUDITORIA,
   consultaAuditoria,
@@ -14,9 +15,49 @@ import {
   textoAccion,
   valorAuditoria,
 } from "@/utils/auditoria";
-import { formatoFechaHora } from "@/utils/fechas";
+import { agregarDiasIso, fechaEnZonaIso, formatoFechaHora } from "@/utils/fechas";
 
 const SIN_FILTROS: FiltrosAuditoria = { desde: "", hasta: "", usuario: "", entidad: "", accion: "" };
+const SIN_FILTROS_RRHH: FiltrosAuditoria = {
+  ...SIN_FILTROS,
+  empresaId: "",
+  personaId: "",
+  equipoId: "",
+  rolId: "",
+  autorId: "",
+  autorRolId: "",
+  buscar: "",
+};
+// Al cambiar de empresa, lo que depende de ella se vacía.
+const DE_EMPRESA = { personaId: "", equipoId: "", rolId: "", autorId: "", autorRolId: "" };
+
+function Elegir({
+  texto,
+  valor,
+  todos,
+  opciones,
+  onChange,
+}: {
+  texto: string;
+  valor: string;
+  todos: string;
+  opciones: { valor: string | number; texto: string }[];
+  onChange: (valor: string) => void;
+}) {
+  return (
+    <label className={labelBase}>
+      {texto}
+      <select className={inputBase} value={valor} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{todos}</option>
+        {opciones.map((o) => (
+          <option key={o.valor} value={o.valor}>
+            {o.texto}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 const ESTILO_ACCION: Record<AccionAuditoria, string> = {
   CREAR:
@@ -91,13 +132,44 @@ function Cambios({ r, id }: { r: RegistroAuditoria; id: string }) {
   );
 }
 
-/** Superadmin y Admin TI: quién cambió qué en el backoffice, con el antes y el después. */
-export function AuditoriaPanel() {
-  const [filtros, setFiltros] = useState<FiltrosAuditoria>(SIN_FILTROS);
-  const [aplicados, setAplicados] = useState<FiltrosAuditoria>(SIN_FILTROS);
+/**
+ * Quién cambió qué en el backoffice, con el antes y el después. Sin `rrhh`:
+ * el Log de Administración (superadmin y Admin TI). Con `rrhh`: Recursos
+ * humanos · Auditoría, con filtros por persona afectada, equipo, rol y autor.
+ */
+export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
+  const vacios = rrhh ? SIN_FILTROS_RRHH : SIN_FILTROS;
+  const [filtros, setFiltros] = useState<FiltrosAuditoria>(vacios);
+  const [aplicados, setAplicados] = useState<FiltrosAuditoria>(vacios);
   const [abierto, setAbierto] = useState<number | null>(null);
+  const [opciones, setOpciones] = useState<OpcionesAuditoriaRrhh | null>(null);
+  const [errorOpciones, setErrorOpciones] = useState<string | null>(null);
   const consulta = consultaAuditoria(aplicados);
-  const lista = useListaCampo<RegistroAuditoria>(`/admin/auditoria${consulta ? `?${consulta}` : ""}`, 0, 7);
+  const base = rrhh ? "/rrhh/auditoria" : "/admin/auditoria";
+  const lista = useListaCampo<RegistroAuditoria>(`${base}${consulta ? `?${consulta}` : ""}`, 0, rrhh ? 25 : 7);
+  const empresaOpciones = aplicados.empresaId ?? "";
+  useEffect(() => {
+    if (!rrhh) return;
+    let vigente = true;
+    apiFetch<OpcionesAuditoriaRrhh>(`/rrhh/auditoria/opciones${empresaOpciones ? `?empresaId=${empresaOpciones}` : ""}`)
+      .then((o) => {
+        if (vigente) {
+          setOpciones(o);
+          setErrorOpciones(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (vigente) setErrorOpciones(e instanceof ApiError ? e.message : "No se pudieron cargar los filtros");
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [rrhh, empresaOpciones]);
+  const personas = (opciones?.personas ?? []).map((p) => ({
+    valor: p.id,
+    texto: p.activo ? p.nombre : `${p.nombre} (inactivo)`,
+  }));
+  const roles = (opciones?.roles ?? []).map((r) => ({ valor: r.id, texto: r.descripcion }));
   const cambiar = (c: Partial<FiltrosAuditoria>) => setFiltros((f) => ({ ...f, ...c }));
   const aplicar = (f: FiltrosAuditoria) => {
     setAplicados(f);
@@ -110,6 +182,16 @@ export function AuditoriaPanel() {
     aplicar(filtros);
   };
   const alternar = (id: number) => setAbierto((a) => (a === id ? null : id));
+  // Los selects filtran al elegir; fechas y texto, con Buscar.
+  const elegir = (c: Partial<FiltrosAuditoria>) => {
+    const f = { ...filtros, ...c };
+    setFiltros(f);
+    aplicar(f);
+  };
+  const periodo = (dias: number) => {
+    const hoy = fechaEnZonaIso(new Date());
+    elegir({ desde: agregarDiasIso(hoy, 1 - dias), hasta: hoy });
+  };
 
   return (
     <section className="min-w-0 w-full space-y-4" aria-label="Log de auditoría">
@@ -122,42 +204,76 @@ export function AuditoriaPanel() {
           Hasta
           <input type="date" className={inputBase} value={filtros.hasta} min={filtros.desde || undefined} onChange={(e) => cambiar({ hasta: e.target.value })} />
         </label>
-        <label className={labelBase}>
-          Usuario
-          <input type="search" className={inputBase} value={filtros.usuario} maxLength={100} placeholder="Nombre de quien hizo el cambio" onChange={(e) => cambiar({ usuario: e.target.value })} />
-        </label>
-        <label className={labelBase}>
-          Entidad
-          <select className={inputBase} value={filtros.entidad} onChange={(e) => cambiar({ entidad: e.target.value })}>
-            <option value="">Todas</option>
-            {ENTIDADES_AUDITORIA.map((e) => (
-              <option key={e} value={e}>
-                {e}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelBase}>
-          Acción
-          <select className={inputBase} value={filtros.accion} onChange={(e) => cambiar({ accion: e.target.value as FiltrosAuditoria["accion"] })}>
-            <option value="">Todas</option>
-            {ACCIONES_AUDITORIA.map((a) => (
-              <option key={a.valor} value={a.valor}>
-                {a.texto}
-              </option>
-            ))}
-          </select>
-        </label>
+        {rrhh ? (
+          <label className={labelBase}>
+            Buscar
+            <input type="search" className={inputBase} value={filtros.buscar ?? ""} maxLength={100} placeholder="Persona, local, código o autor" onChange={(e) => cambiar({ buscar: e.target.value })} />
+          </label>
+        ) : (
+          <label className={labelBase}>
+            Usuario
+            <input type="search" className={inputBase} value={filtros.usuario} maxLength={100} placeholder="Nombre de quien hizo el cambio" onChange={(e) => cambiar({ usuario: e.target.value })} />
+          </label>
+        )}
+        <Elegir
+          texto={rrhh ? "Qué" : "Entidad"}
+          valor={filtros.entidad}
+          todos="Todas"
+          opciones={(rrhh ? (opciones?.entidades ?? []) : ENTIDADES_AUDITORIA).map((e) => ({ valor: e, texto: e }))}
+          onChange={(entidad) => (rrhh ? elegir({ entidad }) : cambiar({ entidad }))}
+        />
+        <Elegir
+          texto="Acción"
+          valor={filtros.accion}
+          todos="Todas"
+          opciones={ACCIONES_AUDITORIA.map((a) => ({ valor: a.valor, texto: a.texto }))}
+          onChange={(v) => {
+            const accion = v as FiltrosAuditoria["accion"];
+            if (rrhh) elegir({ accion });
+            else cambiar({ accion });
+          }}
+        />
+        {rrhh ? (
+          <>
+            <Elegir texto="Persona afectada" valor={filtros.personaId ?? ""} todos="Todas" opciones={personas} onChange={(personaId) => elegir({ personaId })} />
+            <Elegir
+              texto="Equipo de la persona"
+              valor={filtros.equipoId ?? ""}
+              todos="Todos"
+              opciones={(opciones?.equipos ?? []).map((e) => ({ valor: e.id, texto: e.activo ? e.nombre : `${e.nombre} (inactivo)` }))}
+              onChange={(equipoId) => elegir({ equipoId })}
+            />
+            <Elegir texto="Rol de la persona" valor={filtros.rolId ?? ""} todos="Todos" opciones={roles} onChange={(rolId) => elegir({ rolId })} />
+            <Elegir texto="Hecho por" valor={filtros.autorId ?? ""} todos="Cualquiera" opciones={personas} onChange={(autorId) => elegir({ autorId })} />
+            <Elegir texto="Rol de quien lo hizo" valor={filtros.autorRolId ?? ""} todos="Todos" opciones={roles} onChange={(autorRolId) => elegir({ autorRolId })} />
+            {(opciones?.empresas.length ?? 0) > 1 ? (
+              <Elegir
+                texto="Empresa"
+                valor={filtros.empresaId || String(opciones?.empresaId ?? "")}
+                todos="La mía"
+                opciones={(opciones?.empresas ?? []).map((e) => ({ valor: e.id, texto: e.nombre }))}
+                onChange={(empresaId) => elegir({ empresaId, ...DE_EMPRESA })}
+              />
+            ) : null}
+          </>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5">
           <button type="submit" className={`${btnPrimary} whitespace-nowrap`}>
             Buscar
           </button>
+          {rrhh
+            ? ([["Hoy", 1], ["7 días", 7], ["30 días", 30]] as const).map(([texto, dias]) => (
+                <button key={dias} type="button" className={`${btnGhost} whitespace-nowrap`} onClick={() => periodo(dias)}>
+                  {texto}
+                </button>
+              ))
+            : null}
           <button
             type="button"
             className={`${btnGhost} whitespace-nowrap`}
             onClick={() => {
-              setFiltros(SIN_FILTROS);
-              aplicar(SIN_FILTROS);
+              setFiltros(vacios);
+              aplicar(vacios);
             }}
           >
             Limpiar
@@ -168,6 +284,7 @@ export function AuditoriaPanel() {
         </div>
       </form>
 
+      {errorOpciones ? <div className={errorBox}>{errorOpciones}</div> : null}
       {lista.error ? (
         <div className={errorBox}>
           {lista.error}{" "}

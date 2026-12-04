@@ -1,7 +1,11 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { rangoPaginacion, respuestaPaginada } from '../utils/paginacion';
+import {
+  rangoPaginacion,
+  respuestaPaginada,
+  type PaginacionDto,
+} from '../utils/paginacion';
 import { cambiosAuditoria } from '../utils/auditoria';
 import type { ListarAuditoriaDto } from '../dto/listar-auditoria.dto';
 import type {
@@ -52,6 +56,7 @@ export class AuditoriaService {
           etiqueta: entrada.etiqueta?.slice(0, 200) ?? null,
           empresaId: entrada.empresaId ?? null,
           cambios: cambios as Prisma.InputJsonValue,
+          personaIds: await this.personas(entrada),
         },
         select: { id: true },
       });
@@ -60,6 +65,41 @@ export class AuditoriaService {
         `No se pudo guardar la auditoría de ${entrada.entidad} ${String(entrada.entidadId)}: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
+  }
+
+  /** Personas que toca el cambio (para filtrar por persona, equipo o rol); si no se sabe, ninguna. */
+  private async personas(e: EntradaAuditoria): Promise<number[]> {
+    const id = String(e.entidadId);
+    const traspaso = /^traspaso (\d{1,9})→(\d{1,9})$/.exec(id);
+    if (traspaso) return [Number(traspaso[1]), Number(traspaso[2])];
+    if (!/^\d{1,9}$/.test(id)) return [];
+    const n = Number(id);
+    if (e.entidad === 'Usuario') return [n];
+    if (e.entidad === 'Asignación') {
+      const a = await this.prisma.asignacionCampo.findUnique({
+        where: { id: n },
+        select: { usuarioId: true },
+      });
+      return a ? [a.usuarioId] : [];
+    }
+    if (e.entidad === 'Horario') {
+      const h = await this.prisma.horarioCampo.findUnique({
+        where: { id: n },
+        select: { asignacion: { select: { usuarioId: true } } },
+      });
+      return h?.asignacion ? [h.asignacion.usuarioId] : [];
+    }
+    if (e.entidad === 'Backup') {
+      const b = await this.prisma.backupCampo.findUnique({
+        where: { id: n },
+        select: {
+          usuarioId: true,
+          asignacion: { select: { usuarioId: true } },
+        },
+      });
+      return b ? [b.usuarioId, b.asignacion.usuarioId] : [];
+    }
+    return [];
   }
 
   /** Solo superadmin y Admin TI; del más reciente al más antiguo. */
@@ -91,6 +131,11 @@ export class AuditoriaService {
       ...(q.entidad ? { entidad: q.entidad } : {}),
       ...(q.accion ? { accion: q.accion } : {}),
     };
+    return this.consultar(where, q);
+  }
+
+  /** Página de registros (del más reciente al más antiguo) con el nombre de su empresa. */
+  async consultar(where: Prisma.RegistroAuditoriaWhereInput, q: PaginacionDto) {
     const { skip, take, page, limit } = rangoPaginacion(q);
     const [total, filas] = await Promise.all([
       this.prisma.registroAuditoria.count({ where }),

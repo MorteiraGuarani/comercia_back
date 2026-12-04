@@ -1423,7 +1423,11 @@ model RegistroAuditoria {
   etiqueta      String?  @db.VarChar(200)
   empresaId     Int?     @map("empresa_id")
   cambios       Json
+  /// Personas a las que afecta: el usuario editado, el titular de la
+  /// asignación o del horario, el backup y a quién cubre.
+  personaIds    Int[]    @default([]) @map("persona_ids")
 
+  @@index([personaIds], type: Gin)
   @@index([creadoEn])
   @@index([empresaId, creadoEn])
   @@index([usuarioId, creadoEn])

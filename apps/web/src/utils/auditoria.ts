@@ -36,6 +36,9 @@ export function consultaAuditoria(f: FiltrosAuditoria): string {
   if (f.usuario.trim()) q.set("usuario", f.usuario.trim());
   if (f.entidad) q.set("entidad", f.entidad);
   if (f.accion) q.set("accion", f.accion);
+  for (const clave of ["empresaId", "personaId", "equipoId", "rolId", "autorId", "autorRolId"] as const)
+    if (f[clave]) q.set(clave, f[clave]);
+  if (f.buscar?.trim()) q.set("buscar", f.buscar.trim());
   return q.toString();
 }
 

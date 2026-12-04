@@ -18,6 +18,9 @@ describe('Auditoría', () => {
       findMany: jest.fn(),
     },
     empresa: { findMany: jest.fn() },
+    asignacionCampo: { findUnique: jest.fn() },
+    horarioCampo: { findUnique: jest.fn() },
+    backupCampo: { findUnique: jest.fn() },
   };
   const servicio = new AuditoriaService(prisma as unknown as PrismaService);
   // Corre `hacer` como un handler HTTP del usuario 7, a través del interceptor.
@@ -75,6 +78,9 @@ describe('Auditoría', () => {
       esSuperadmin: false,
       rol: { descripcion: 'AdminTI' },
     });
+    prisma.horarioCampo.findUnique.mockResolvedValue({
+      asignacion: { usuarioId: 40 },
+    });
     await comoUsuario(() =>
       servicio.registrar({
         accion: 'MODIFICAR',
@@ -100,9 +106,42 @@ describe('Auditoría', () => {
         etiqueta: 'Ana Repo · local C1',
         empresaId: 2,
         cambios: { entrada: { antes: '08:00', despues: '09:00' } },
+        personaIds: [40],
       },
       select: { id: true },
     });
+  });
+
+  it('guarda a quién afecta: usuario, titular, backup y traspaso', async () => {
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    prisma.asignacionCampo.findUnique.mockResolvedValue({ usuarioId: 5 });
+    prisma.backupCampo.findUnique.mockResolvedValue({
+      usuarioId: 6,
+      asignacion: { usuarioId: 5 },
+    });
+    prisma.horarioCampo.findUnique.mockResolvedValue({ asignacion: null });
+    const casos: [string, string | number, number[]][] = [
+      ['Usuario', 9, [9]],
+      ['Asignación', 30, [5]],
+      ['Asignación', 'traspaso 3→4', [3, 4]],
+      ['Backup', 2, [6, 5]],
+      ['Horario', 15, []],
+      ['Local', 'C0001', []],
+    ];
+    for (const [entidad, entidadId, personaIds] of casos) {
+      prisma.registroAuditoria.create.mockClear();
+      await servicio.registrar({
+        accion: 'CREAR',
+        entidad: entidad as 'Usuario',
+        entidadId,
+        despues: { x: 1 },
+      });
+      expect(prisma.registroAuditoria.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ personaIds }) as unknown,
+        }),
+      );
+    }
   });
 
   it('no corta la operación si falla el log y no registra un guardado sin cambios', async () => {

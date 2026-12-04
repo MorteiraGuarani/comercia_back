@@ -18,8 +18,13 @@
 }
 .lienzo[data-arrastrando] { cursor: grabbing; user-select: none; }
 .lienzo:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* En pantallas grandes, el lienzo llega hasta el pie de la ventana (descontando
+   barra, encabezado y buscador). */
+@media (min-width: 1024px) {
+  .lienzo { max-height: none; height: calc(100dvh - 14rem); min-height: 28rem; }
+}
 /* Pantalla completa: el lienzo ocupa todo el alto que queda. */
-.lienzo.completo { flex: 1; max-height: none; min-height: 0; }
+.lienzo.completo { flex: 1; max-height: none; min-height: 0; height: auto; }
 
 .contenido { width: max-content; min-width: 100%; padding: 1.5rem; }
 

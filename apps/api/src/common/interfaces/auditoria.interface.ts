@@ -1,10 +1,12 @@
 import type {
   ACCIONES_AUDITORIA,
   ENTIDADES_AUDITORIA,
+  ENTIDADES_AUDITORIA_RRHH,
 } from '../utils/auditoria';
 
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];
 export type EntidadAuditoria = (typeof ENTIDADES_AUDITORIA)[number];
+export type EntidadAuditoriaRrhh = (typeof ENTIDADES_AUDITORIA_RRHH)[number];
 
 /** Campo → valor antes y después (null si no existía). */
 export type CambiosAuditoria = Record<
@@ -37,4 +39,15 @@ export interface RegistroAuditoriaDto {
   empresaId: number | null;
   empresaNombre: string | null;
   cambios: CambiosAuditoria;
+}
+
+/** Valores para los filtros de Recursos humanos · Auditoría. */
+export interface OpcionesAuditoriaRrhh {
+  empresaId: number;
+  /** Solo superadmin: empresas que puede auditar. */
+  empresas: { id: number; nombre: string }[];
+  entidades: readonly string[];
+  personas: { id: number; nombre: string; activo: boolean }[];
+  roles: { id: number; descripcion: string }[];
+  equipos: { id: number; nombre: string; activo: boolean }[];
 }

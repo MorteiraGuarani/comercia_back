@@ -597,7 +597,7 @@ export function OrganigramaPanel() {
         mensaje={exportando || "Cargando organigrama"}
       />
 
-      <div className="mx-auto w-full min-w-0 max-w-7xl space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+      <div className="w-full min-w-0 space-y-3 px-4 py-4 sm:px-6 lg:px-8">
         {error ? (
           <div className={errorBox}>
             {error}{" "}

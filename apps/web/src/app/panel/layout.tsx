@@ -178,6 +178,7 @@ export default function PanelLayout({
     { href: "/panel", nombre: "Inicio", icono: "inicio", disabled: false },
     ...(usuario.esAdminTi && !usuario.esSuperadmin ? [
       { href: "/panel/organigrama", nombre: "Organigrama", icono: "inicio", disabled: false },
+      { href: "/panel/auditoria", nombre: "Auditoría", icono: "inicio", disabled: false },
       { href: "/panel/admin", nombre: "Administración", icono: "inicio", disabled: false },
       { href: "/panel/ubicaciones", nombre: "Ubicaciones", icono: "inicio", disabled: false },
     ] : []),
@@ -398,6 +399,16 @@ export default function PanelLayout({
                           className={itemMenu}
                         >
                           <IconoPersona /> Organigrama
+                        </Link>
+                      )}
+                      {(usuario.esSuperadmin || usuario.esAdminTi) && (
+                        <Link
+                          role="menuitem"
+                          href="/panel/auditoria"
+                          onClick={() => setMenuAbierto(false)}
+                          className={itemMenu}
+                        >
+                          <IconoEngranaje /> Auditoría
                         </Link>
                       )}
                       {(usuario.esSuperadmin || usuario.esAdminTi) && (

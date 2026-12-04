@@ -48,6 +48,11 @@ const PedidosPanel = dynamic(() =>
   import("@/components/campo/pedidos-panel").then((m) => m.PedidosPanel),
 );
 
+const AuditoriaRrhhPanel = dynamic(() =>
+  import("@/components/rrhh/auditoria-rrhh-panel").then(
+    (m) => m.AuditoriaRrhhPanel,
+  ),
+);
 const UsuariosPanel = dynamic(() =>
   import("@/components/usuarios/usuarios-panel").then((m) => m.UsuariosPanel),
 );
@@ -145,6 +150,7 @@ export default function PaginaModulo({
     pagina === "organigrama"
   )
     return <OrganigramaPanel />;
+  if (modulo === "rrhh" && pagina === "auditoria") return <AuditoriaRrhhPanel />;
 
   // MÓDULO: MI JORNADA (IMPULSADOR / REPOSITOR DE CAMPO)
   if (modulo === "mi-jornada") {

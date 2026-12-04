@@ -24,4 +24,22 @@ export interface FiltrosAuditoria {
   usuario: string;
   entidad: string;
   accion: AccionAuditoria | "";
+  // Recursos humanos · Auditoría (GET /rrhh/auditoria): ids como texto del select.
+  empresaId?: string;
+  personaId?: string;
+  equipoId?: string;
+  rolId?: string;
+  autorId?: string;
+  autorRolId?: string;
+  buscar?: string;
+}
+
+/** GET /rrhh/auditoria/opciones */
+export interface OpcionesAuditoriaRrhh {
+  empresaId: number;
+  empresas: { id: number; nombre: string }[];
+  entidades: string[];
+  personas: { id: number; nombre: string; activo: boolean }[];
+  roles: { id: number; descripcion: string }[];
+  equipos: { id: number; nombre: string; activo: boolean }[];
 }
