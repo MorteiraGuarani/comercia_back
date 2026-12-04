@@ -3,12 +3,16 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { AccesoPlataformaService } from '../plataforma/acceso-plataforma.service';
 import type { AuditoriaService } from '../common/auditoria/auditoria.service';
 import { AuditoriaRrhhService } from './auditoria-rrhh.service';
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { ListarAuditoriaRrhhDto } from './dto/auditoria-rrhh.dto';
 
 jest.mock('../prisma/prisma.service', () => ({ PrismaService: class {} }));
 
 describe('Recursos humanos · Auditoría', () => {
   const prisma = {
-    usuario: { findUnique: jest.fn(), findMany: jest.fn() },
+    usuario: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn() },
     rol: { findMany: jest.fn() },
     equipoCampo: { findMany: jest.fn() },
     empresa: { findMany: jest.fn() },
@@ -83,6 +87,7 @@ describe('Recursos humanos · Auditoría', () => {
       .mockResolvedValueOnce([{ id: 5 }, { id: 6 }])
       .mockResolvedValueOnce([{ id: 9 }]);
     await servicio.listar(1, {
+      personaIds: [5, 6],
       equipoId: 4,
       rolId: 7,
       autorRolId: 11,
@@ -95,6 +100,7 @@ describe('Recursos humanos · Auditoría', () => {
       expect.objectContaining({
         where: {
           empresaId: 2,
+          id: { in: [5, 6] },
           rolId: 7,
           rol: {
             OR: [
@@ -117,19 +123,43 @@ describe('Recursos humanos · Auditoría', () => {
     });
   });
 
-  it('opciones: personas, roles y equipos de la empresa; empresas solo al superadmin', async () => {
-    prisma.usuario.findMany.mockResolvedValue([
-      { id: 5, nombre: 'Ana', apellido: 'Paz', isActive: false },
-    ]);
-    prisma.rol.findMany.mockResolvedValue([{ id: 7, descripcion: 'RRHH' }]);
-    prisma.equipoCampo.findMany.mockResolvedValue([]);
+  it('opciones: entidades; empresas solo al superadmin', async () => {
     const r = await servicio.opciones(1);
-    expect(r).toMatchObject({
-      empresaId: 2,
-      empresas: [],
-      personas: [{ id: 5, nombre: 'Ana Paz', activo: false }],
-      roles: [{ id: 7, descripcion: 'RRHH' }],
-    });
+    expect(r).toMatchObject({ empresaId: 2, empresas: [] });
+    expect(r.entidades).toContain('Horario');
     expect(prisma.empresa.findMany).not.toHaveBeenCalled();
+  });
+
+  it('personas: paginadas, todas las palabras y rol · inactivo', async () => {
+    prisma.usuario.count.mockResolvedValue(1);
+    prisma.usuario.findMany.mockResolvedValue([
+      {
+        id: 5,
+        nombre: 'Ana',
+        apellido: 'Paz',
+        isActive: false,
+        rol: { descripcion: 'RRHH' },
+      },
+    ]);
+    const r = await servicio.personas(1, { buscar: ' ana  paz ' });
+    expect(r.items).toEqual([
+      { id: 5, nombre: 'Ana Paz', descripcion: 'RRHH · inactivo' },
+    ]);
+    const arg = prisma.usuario.findMany.mock.calls[0] as [
+      { where: { empresaId: number; AND: unknown[] } },
+    ];
+    expect(arg[0].where.empresaId).toBe(2);
+    expect(arg[0].where.AND).toHaveLength(2);
+  });
+
+  it('personaIds acepta ids separados por coma o repetidos', () => {
+    const leer = (personaIds: unknown) => {
+      const d = plainToInstance(ListarAuditoriaRrhhDto, { personaIds });
+      return validateSync(d).length ? 'inválido' : d.personaIds;
+    };
+    expect(leer('5, 6')).toEqual([5, 6]);
+    expect(leer(['7', '8'])).toEqual([7, 8]);
+    expect(leer('5,x')).toBe('inválido');
+    expect(leer('0')).toBe('inválido');
   });
 });

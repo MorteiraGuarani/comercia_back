@@ -1,3 +1,5 @@
+import type { OpcionSelector } from "@/types/opcion-selector";
+
 // Log de auditoría del backoffice (GET /admin/auditoria).
 
 export type AccionAuditoria = "CREAR" | "MODIFICAR" | "ELIMINAR" | "ASIGNAR" | "QUITAR";
@@ -24,13 +26,9 @@ export interface FiltrosAuditoria {
   usuario: string;
   entidad: string;
   accion: AccionAuditoria | "";
-  // Recursos humanos · Auditoría (GET /rrhh/auditoria): ids como texto del select.
+  // Recursos humanos · Auditoría (GET /rrhh/auditoria).
   empresaId?: string;
-  personaId?: string;
-  equipoId?: string;
-  rolId?: string;
-  autorId?: string;
-  autorRolId?: string;
+  personas?: OpcionSelector[];
   buscar?: string;
 }
 
@@ -39,7 +37,4 @@ export interface OpcionesAuditoriaRrhh {
   empresaId: number;
   empresas: { id: number; nombre: string }[];
   entidades: string[];
-  personas: { id: number; nombre: string; activo: boolean }[];
-  roles: { id: number; descripcion: string }[];
-  equipos: { id: number; nombre: string; activo: boolean }[];
 }

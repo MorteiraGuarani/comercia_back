@@ -1,7 +1,6 @@
 import {
   ForbiddenException,
   Injectable,
-  PayloadTooLargeException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
@@ -10,9 +9,13 @@ import { AccesoPlataformaService } from '../plataforma/acceso-plataforma.service
 import { AuditoriaService } from '../common/auditoria/auditoria.service';
 import { ENTIDADES_AUDITORIA_RRHH } from '../common/utils/auditoria';
 import type { OpcionesAuditoriaRrhh } from '../common/interfaces/auditoria.interface';
-import type { ListarAuditoriaRrhhDto } from './dto/auditoria-rrhh.dto';
+import { rangoPaginacion, respuestaPaginada } from '../common/utils/paginacion';
+import type {
+  ListarAuditoriaRrhhDto,
+  PersonasAuditoriaRrhhDto,
+} from './dto/auditoria-rrhh.dto';
 
-// Las opciones de los filtros van completas (son selects), con tope.
+// Tope de ids al resolver un filtro de personas (equipo, rol, autor).
 const LIMITE_PERSONAS = 2000;
 
 /**
@@ -65,7 +68,7 @@ export class AuditoriaRrhhService {
   async listar(usuarioId: number, q: ListarAuditoriaRrhhDto) {
     const { empresaId } = await this.alcance(usuarioId, q.empresaId);
     const persona: Prisma.UsuarioWhereInput = {
-      ...(q.personaId ? { id: q.personaId } : {}),
+      ...(q.personaIds?.length ? { id: { in: q.personaIds } } : {}),
       ...(q.rolId ? { rolId: q.rolId } : {}),
       ...(q.equipoId
         ? {
@@ -114,53 +117,65 @@ export class AuditoriaRrhhService {
     return this.auditoria.consultar(where, q);
   }
 
+  /** Valores de los filtros: entidades y, al superadmin, las empresas. */
   async opciones(
     usuarioId: number,
     pedida?: number,
   ): Promise<OpcionesAuditoriaRrhh> {
     const { empresaId, superadmin } = await this.alcance(usuarioId, pedida);
-    const [personas, roles, equipos, empresas] = await Promise.all([
-      this.prisma.usuario.findMany({
-        where: { empresaId },
-        select: { id: true, nombre: true, apellido: true, isActive: true },
-        orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }, { id: 'asc' }],
-        take: LIMITE_PERSONAS + 1,
-      }),
-      this.prisma.rol.findMany({
-        where: { empresaId },
-        select: { id: true, descripcion: true },
-        orderBy: { descripcion: 'asc' },
-        take: LIMITE_PERSONAS,
-      }),
-      this.prisma.equipoCampo.findMany({
-        where: { empresaId },
-        select: { id: true, nombre: true, activo: true },
-        orderBy: { nombre: 'asc' },
-        take: LIMITE_PERSONAS,
-      }),
-      superadmin
-        ? this.prisma.empresa.findMany({
-            select: { id: true, nombre: true },
-            orderBy: { nombre: 'asc' },
-            take: LIMITE_PERSONAS,
-          })
-        : [],
-    ]);
-    if (personas.length > LIMITE_PERSONAS)
-      throw new PayloadTooLargeException(
-        'La empresa supera el máximo de personas que se pueden filtrar',
-      );
-    return {
+    const empresas = superadmin
+      ? await this.prisma.empresa.findMany({
+          select: { id: true, nombre: true },
+          orderBy: { nombre: 'asc' },
+          take: LIMITE_PERSONAS,
+        })
+      : [];
+    return { empresaId, empresas, entidades: ENTIDADES_AUDITORIA_RRHH };
+  }
+
+  /** Personas de la empresa para el selector (con inactivas), buscadas por nombre, apellido o legajo. */
+  async personas(usuarioId: number, q: PersonasAuditoriaRrhhDto) {
+    const { empresaId } = await this.alcance(usuarioId, q.empresaId);
+    const terminos = (q.buscar ?? '').trim().split(/\s+/).filter(Boolean);
+    const where: Prisma.UsuarioWhereInput = {
       empresaId,
-      empresas,
-      entidades: ENTIDADES_AUDITORIA_RRHH,
-      personas: personas.map((p) => ({
-        id: p.id,
-        nombre: `${p.nombre} ${p.apellido}`.trim(),
-        activo: p.isActive,
+      AND: terminos.slice(0, 5).map((t) => ({
+        OR: [
+          { nombre: { contains: t, mode: 'insensitive' } },
+          { apellido: { contains: t, mode: 'insensitive' } },
+          { legajo: { contains: t, mode: 'insensitive' } },
+        ],
       })),
-      roles,
-      equipos,
     };
+    const { skip, take, page, limit } = rangoPaginacion(q);
+    const [total, filas] = await Promise.all([
+      this.prisma.usuario.count({ where }),
+      this.prisma.usuario.findMany({
+        where,
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          isActive: true,
+          rol: { select: { descripcion: true } },
+        },
+        orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }, { id: 'asc' }],
+        skip,
+        take,
+      }),
+    ]);
+    return respuestaPaginada(
+      filas.map((u) => ({
+        id: u.id,
+        nombre: `${u.nombre} ${u.apellido}`.trim(),
+        descripcion:
+          [u.rol?.descripcion, u.isActive ? null : 'inactivo']
+            .filter(Boolean)
+            .join(' · ') || undefined,
+      })),
+      total,
+      page,
+      limit,
+    );
   }
 }

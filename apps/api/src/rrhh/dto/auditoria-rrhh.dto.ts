@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsIn,
   IsInt,
@@ -26,6 +28,21 @@ export class OpcionesAuditoriaRrhhDto {
   @IsInt()
   @Min(1)
   empresaId?: number;
+}
+
+export class PersonasAuditoriaRrhhDto extends PaginacionDto {
+  /** Solo superadmin: empresa a auditar; por defecto, la propia. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  empresaId?: number;
+
+  /** Nombre, apellido o legajo (todas las palabras). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  buscar?: string;
 }
 
 export class ListarAuditoriaRrhhDto extends PaginacionDto {
@@ -62,12 +79,24 @@ export class ListarAuditoriaRrhhDto extends PaginacionDto {
   @IsIn(ACCIONES_AUDITORIA)
   accion?: AccionAuditoria;
 
-  /** Persona afectada (el usuario editado, el titular de la asignación o del horario). */
+  @ApiPropertyOptional({
+    type: [Number],
+    description:
+      'Personas afectadas (el usuario editado, el titular de la asignación o del horario): ids separados por coma o repetidos',
+    example: [12, 40],
+  })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  personaId?: number;
+  @Transform(({ value }: { value: unknown }) =>
+    (Array.isArray(value) ? value : String(value).split(','))
+      .map((v) => String(v).trim())
+      .filter(Boolean)
+      .map(Number),
+  )
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  personaIds?: number[];
 
   /** Equipo de la persona afectada: integrantes (rol del equipo) y roles que lo gestionan. */
   @IsOptional()

@@ -47,7 +47,4 @@ export interface OpcionesAuditoriaRrhh {
   /** Solo superadmin: empresas que puede auditar. */
   empresas: { id: number; nombre: string }[];
   entidades: readonly string[];
-  personas: { id: number; nombre: string; activo: boolean }[];
-  roles: { id: number; descripcion: string }[];
-  equipos: { id: number; nombre: string; activo: boolean }[];
 }

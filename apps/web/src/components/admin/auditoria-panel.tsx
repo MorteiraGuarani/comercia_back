@@ -15,21 +15,16 @@ import {
   textoAccion,
   valorAuditoria,
 } from "@/utils/auditoria";
-import { agregarDiasIso, fechaEnZonaIso, formatoFechaHora } from "@/utils/fechas";
+import { fechaEnZonaIso, formatoFechaHora } from "@/utils/fechas";
+import { SelectorPersonas } from "@/components/rrhh/selector-personas";
 
 const SIN_FILTROS: FiltrosAuditoria = { desde: "", hasta: "", usuario: "", entidad: "", accion: "" };
 const SIN_FILTROS_RRHH: FiltrosAuditoria = {
   ...SIN_FILTROS,
   empresaId: "",
-  personaId: "",
-  equipoId: "",
-  rolId: "",
-  autorId: "",
-  autorRolId: "",
+  personas: [],
   buscar: "",
 };
-// Al cambiar de empresa, lo que depende de ella se vacía.
-const DE_EMPRESA = { personaId: "", equipoId: "", rolId: "", autorId: "", autorRolId: "" };
 
 function Elegir({
   texto,
@@ -135,7 +130,7 @@ function Cambios({ r, id }: { r: RegistroAuditoria; id: string }) {
 /**
  * Quién cambió qué en el backoffice, con el antes y el después. Sin `rrhh`:
  * el Log de Administración (superadmin y Admin TI). Con `rrhh`: Recursos
- * humanos · Auditoría, con filtros por persona afectada, equipo, rol y autor.
+ * humanos · Auditoría, con filtro por una o más personas afectadas.
  */
 export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
   // RRHH arranca en el día de hoy; Limpiar vuelve a eso.
@@ -171,11 +166,6 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
       vigente = false;
     };
   }, [rrhh, empresaOpciones]);
-  const personas = (opciones?.personas ?? []).map((p) => ({
-    valor: p.id,
-    texto: p.activo ? p.nombre : `${p.nombre} (inactivo)`,
-  }));
-  const roles = (opciones?.roles ?? []).map((r) => ({ valor: r.id, texto: r.descripcion }));
   const cambiar = (c: Partial<FiltrosAuditoria>) => setFiltros((f) => ({ ...f, ...c }));
   const aplicar = (f: FiltrosAuditoria) => {
     setAplicados(f);
@@ -189,40 +179,33 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
     if (rrhh) setVerFiltros(false);
   };
   const alternar = (id: number) => setAbierto((a) => (a === id ? null : id));
-  const periodo = (dias: number) => {
-    const hoy = fechaEnZonaIso(new Date());
-    cambiar({ desde: agregarDiasIso(hoy, 1 - dias), hasta: hoy });
-  };
+
   const filtrosVisibles =
     verFiltros === null ? "hidden md:grid" : verFiltros ? "grid" : "hidden";
 
   return (
     <section className="min-w-0 w-full space-y-4" aria-label="Log de auditoría">
       {rrhh ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex justify-end">
           <button
             type="button"
             aria-controls="auditoria-filtros"
             onClick={() => setVerFiltros((v) => !(v ?? window.matchMedia("(min-width: 768px)").matches))}
-            className={`${btnGhost} inline-flex min-h-11 items-center gap-2 whitespace-nowrap`}
+            className={`grid h-11 w-11 cursor-pointer place-items-center rounded-lg border border-line bg-surface-raised text-foreground hover:bg-surface-soft ${FOCO}`}
           >
             <IconoChevronAbajo
               className={`h-4 w-4 transition-transform ${verFiltros === null ? "md:rotate-180" : verFiltros ? "rotate-180" : ""}`}
             />
+            {/* Sin elegir todavía, el estado depende del ancho: ocultos en mobile, visibles en desktop. */}
             {verFiltros === null ? (
               <>
-                <span className="md:hidden">Mostrar filtros</span>
-                <span className="hidden md:inline">Ocultar filtros</span>
+                <span className="sr-only md:hidden">Mostrar filtros</span>
+                <span className="hidden md:sr-only">Ocultar filtros</span>
               </>
-            ) : verFiltros ? (
-              "Ocultar filtros"
             ) : (
-              "Mostrar filtros"
+              <span className="sr-only">{verFiltros ? "Ocultar filtros" : "Mostrar filtros"}</span>
             )}
           </button>
-          <span className="whitespace-nowrap rounded-lg border border-line bg-surface-raised px-3 py-2 font-mono text-xs font-semibold text-foreground">
-            {lista.datos?.total ?? "—"} registros
-          </span>
         </div>
       ) : null}
       <form
@@ -265,39 +248,29 @@ export function AuditoriaPanel({ rrhh = false }: { rrhh?: boolean } = {}) {
         />
         {rrhh ? (
           <>
-            <Elegir texto="Persona afectada" valor={filtros.personaId ?? ""} todos="Todas" opciones={personas} onChange={(personaId) => cambiar({ personaId })} />
-            <Elegir
-              texto="Equipo de la persona"
-              valor={filtros.equipoId ?? ""}
-              todos="Todos"
-              opciones={(opciones?.equipos ?? []).map((e) => ({ valor: e.id, texto: e.activo ? e.nombre : `${e.nombre} (inactivo)` }))}
-              onChange={(equipoId) => cambiar({ equipoId })}
-            />
-            <Elegir texto="Rol de la persona" valor={filtros.rolId ?? ""} todos="Todos" opciones={roles} onChange={(rolId) => cambiar({ rolId })} />
-            <Elegir texto="Hecho por" valor={filtros.autorId ?? ""} todos="Cualquiera" opciones={personas} onChange={(autorId) => cambiar({ autorId })} />
-            <Elegir texto="Rol de quien lo hizo" valor={filtros.autorRolId ?? ""} todos="Todos" opciones={roles} onChange={(autorRolId) => cambiar({ autorRolId })} />
+            <div className="sm:col-span-2">
+              <SelectorPersonas
+                etiqueta="Persona afectada"
+                url={`/rrhh/auditoria/personas${filtros.empresaId ? `?empresaId=${filtros.empresaId}` : ""}`}
+                elegidas={filtros.personas ?? []}
+                onChange={(personas) => cambiar({ personas })}
+              />
+            </div>
             {(opciones?.empresas.length ?? 0) > 1 ? (
               <Elegir
                 texto="Empresa"
                 valor={filtros.empresaId || String(opciones?.empresaId ?? "")}
                 todos="La mía"
                 opciones={(opciones?.empresas ?? []).map((e) => ({ valor: e.id, texto: e.nombre }))}
-                onChange={(empresaId) => cambiar({ empresaId, ...DE_EMPRESA })}
+                onChange={(empresaId) => cambiar({ empresaId, personas: [] })}
               />
             ) : null}
           </>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5">
+        <div className={`flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5 ${rrhh ? "md:justify-end" : ""}`}>
           <button type="submit" className={`${btnPrimary} whitespace-nowrap`}>
             Buscar
           </button>
-          {rrhh
-            ? ([["Hoy", 1], ["7 días", 7], ["30 días", 30]] as const).map(([texto, dias]) => (
-                <button key={dias} type="button" className={`${btnGhost} whitespace-nowrap`} onClick={() => periodo(dias)}>
-                  {texto}
-                </button>
-              ))
-            : null}
           <button
             type="button"
             className={`${btnGhost} whitespace-nowrap`}

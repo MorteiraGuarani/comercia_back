@@ -123,9 +123,10 @@
   Recursos humanos · Organigrama (rol RRHH); solo su rama para Administración ·
   Organigrama; la cadena del líder para quien tiene Presentismo. Se apaga por
   empresa (`empresas.organigrama_activo`). Tope de 2000 personas y 413 en vez de truncar.
-- **Excepción**: `GET /rrhh/auditoria/opciones` entrega completos los valores de
-  los filtros de Recursos humanos · Auditoría: personas, roles, equipos y, para el
-  superadmin, las empresas. Son selects. Tope de 2000 personas y 413 en vez de truncar.
+- **Excepción**: `GET /rrhh/auditoria/opciones` entrega completos los valores
+  fijos de los filtros de Recursos humanos · Auditoría: entidades y, para el
+  superadmin, las empresas. Las personas salen paginadas y buscables de
+  `GET /rrhh/auditoria/personas` (selector `SelectorPaginado`, una o más).
   `GET /rrhh/auditoria` sí se pagina. Lo ven el superadmin, Admin TI y quien tiene la página
   (rol RRHH), cada uno de su empresa. Filtra por la persona afectada con
   `auditoria.persona_ids`, que `AuditoriaService.registrar` calcula sola según la entidad
