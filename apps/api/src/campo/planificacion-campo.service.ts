@@ -204,7 +204,8 @@ export class PlanificacionCampoService {
       etiqueta: a
         ? `${nombrePersona(a.usuario)} · local ${localId}`
         : `Local ${localId}`,
-      antes: anterior,
+      // El id nuevo es la versión, no un cambio: sin esto, guardar sin tocar nada queda como modificación.
+      antes: anterior && { ...anterior, id: horario.id },
       despues: horario,
     });
     return horario;
