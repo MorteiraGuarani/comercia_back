@@ -590,3 +590,86 @@ body {
 .capa-mapa-oscura {
   filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.85);
 }
+
+/* Navidad (components/navidad.tsx): luces que titilan y el Grinch que se asoma por un costado unos segundos. */
+@keyframes titilar {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.foco-navidad {
+  animation: titilar 1.8s ease-in-out infinite;
+}
+
+@keyframes asomarse-derecha {
+  from,
+  to {
+    transform: translateX(105%);
+  }
+  14%,
+  84% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes asomarse-izquierda {
+  from,
+  to {
+    transform: translateX(-105%);
+  }
+  14%,
+  84% {
+    transform: translateX(0);
+  }
+}
+
+.duende-derecha {
+  animation: asomarse-derecha 4.6s cubic-bezier(0.22, 1.12, 0.36, 1) both;
+}
+
+.duende-izquierda {
+  animation: asomarse-izquierda 4.6s cubic-bezier(0.22, 1.12, 0.36, 1) both;
+}
+
+@keyframes globo {
+  0%,
+  16% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  22%,
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  86%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.duende-globo {
+  animation: globo 4.6s ease-out both;
+}
+
+@keyframes duende-risa {
+  from {
+    transform: rotate(-1.3deg) translateY(1.5px);
+  }
+  to {
+    transform: rotate(1.1deg) translateY(-1.5px);
+  }
+}
+
+.duende-imagen-risa {
+  transform-origin: 100% 52%;
+  animation: duende-risa 0.26s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foco-navidad,
+  .duende-imagen-risa {
+    animation: none;
+  }
+}

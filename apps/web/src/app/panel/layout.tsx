@@ -34,6 +34,7 @@ import { BotonSubir } from "@/components/boton-subir";
 import { etiquetaPaginaMenu, sinMisTareas } from "@/utils/nombres-menu";
 import { EnlacePanel } from "@/components/panel/enlace-panel";
 import { useDisponibilidadTareas } from "@/hooks/use-disponibilidad-tareas";
+import { DuendeNavidad, LucesNavidad } from "@/components/navidad";
 import { PAGINA_KPI_PEDIDOS, puedeUsarPedidos } from "@/utils/pedidos";
 
 const cargarAnimaciones = () =>
@@ -436,6 +437,7 @@ export default function PanelLayout({
                 </AnimatePresence>
               </div>
             </div>
+            <LucesNavidad />
           </header>
           {/* En Jefatura (su Inicio y Desempeño) va junto al filtro de responsable. */}
           {usuario.rol?.gestionaEquipos &&
@@ -646,6 +648,7 @@ export default function PanelLayout({
             mensaje="Cerrando sesión"
             detalle="Finalizamos tu sesión de forma segura."
           />
+          <DuendeNavidad />
         </div>
       </PanelProvider>
     </LazyMotion>
