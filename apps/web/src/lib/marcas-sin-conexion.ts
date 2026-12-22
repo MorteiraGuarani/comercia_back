@@ -53,10 +53,18 @@ export function guardarMarcaSinConexion(usuarioId: number, marca: MarcaSinConexi
   if (!marcas.some((m) => misma(m, marca))) escribir(clave(usuarioId), [...marcas, marca]);
 }
 
-/** Sin internet, o Comercia no llegó a Ucheck: la marca se guarda acá. */
+/**
+ * Sin internet, sin respuesta a tiempo, o Comercia o Ucheck caídos: la marca se
+ * guarda acá. Si igual había llegado, reenviarla no la duplica.
+ */
 export const esSinConexion = (e: unknown) =>
-  e instanceof ApiError &&
-  (e.status === 0 || e.status === 502 || e.status === 504 || e.codigo === "UCHECK_SIN_CONEXION");
+  e instanceof ApiError && (e.status === 0 || e.status >= 500 || [408, 429].includes(e.status));
+
+/** Con señal muy mala el navegador puede esperar minutos: pasado esto, se guarda acá. */
+export const topeMarca = () => AbortSignal.timeout(TOPE_MARCA_MS);
+
+// Comercia espera a Ucheck hasta 35 s: menos que eso cortaría una marca que iba bien.
+const TOPE_MARCA_MS = 45_000;
 
 // Solo estos son un "no" de Ucheck o Comercia (radio, horario, tareas…); con
 // cualquier otro error la marca queda guardada para el próximo intento.
@@ -78,6 +86,7 @@ export function enviarMarcasSinConexion(usuarioId: number): Promise<ResultadoEnv
       try {
         await apiFetch("/campo/jornada/marcas-sin-conexion", {
           method: "POST",
+          signal: topeMarca(),
           body: JSON.stringify({
             tipo: marca.tipo,
             asignacionId: marca.asignacionId,

@@ -14,6 +14,9 @@ import { ErrorPrismaFilter } from './common/filters/error-prisma.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Al actualizar el contenedor termina lo que está en curso (marcas, pedidos a
+  // SAP) antes de cerrar. El tope lo pone stop_grace_period en el compose.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
   const configService = app.get(ConfigService);
   const corsOrigins = configService.getOrThrow<string[]>('app.corsOrigins');
   const cookieSecret = configService.get<string>('app.cookieSecret');

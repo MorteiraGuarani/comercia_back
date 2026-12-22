@@ -51,6 +51,9 @@ services:
   api:
     image: ghcr.io/morteiraguarani/comercia-api:${API_TAG:-latest}
     restart: unless-stopped
+    # Un pedido en curso espera a SAP hasta 70 s: cortarlo antes lo deja creado en
+    # SAP y sin marcar en Comercia. Sin nada en curso, cierra enseguida.
+    stop_grace_period: 80s
     # Modo LAN (sin dominio): la API se expone directo en este puerto del host
     ports:
       - "${API_PORT:-1001}:3001"

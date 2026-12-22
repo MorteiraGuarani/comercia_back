@@ -118,6 +118,27 @@ describe('ServiceLayerService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('avisa que la orden pudo crearse solo si SAP llegó a recibirla', async () => {
+    const sinRespuesta = new DOMException('timeout', 'TimeoutError');
+    const sinConexion = new TypeError('fetch failed', {
+      cause: { code: 'ECONNREFUSED' },
+    });
+    for (const [falla, mensaje] of [
+      [sinRespuesta, 'antes de reenviar'],
+      [sinConexion, 'No se pudo conectar con SAP'],
+    ] as const) {
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(respuesta(200, { sessionId: 'S1' }))
+        .mockRejectedValueOnce(falla)
+        .mockResolvedValueOnce(respuesta(200, {}));
+      await expect(servicio.crearOrden(credenciales, orden)).rejects.toThrow(
+        mensaje,
+      );
+      jest.restoreAllMocks();
+    }
+  });
+
   it('sin login no intenta crear la orden', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')

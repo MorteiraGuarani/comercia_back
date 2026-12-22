@@ -46,6 +46,7 @@ import {
   guardarMarcaSinConexion,
   leerMarcasRechazadas,
   leerMarcasSinConexion,
+  topeMarca,
 } from "@/lib/marcas-sin-conexion";
 import { visitaSinConexion } from "@/utils/visita-sin-conexion";
 import { enviarMarcasYAvisar } from "./sincronizador-marcas";
@@ -301,6 +302,7 @@ function AgendaDelDia({
           : `/campo/jornada/repositor/visitas/${m.visitaId}/salida`,
         {
           method: "POST",
+          signal: topeMarca(),
           body: JSON.stringify({
             nota: "",
             ...(entrada

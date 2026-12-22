@@ -15,6 +15,19 @@ import type {
 // Por encima de los 60 s con los que el gateway espera al Service Layer.
 const ESPERA_MS = 70_000;
 
+/** El pedido nunca salió: reenviarlo no puede duplicar la orden. */
+const sinConectar = (error: unknown) => {
+  const causa = error instanceof Error ? error.cause : undefined;
+  return [
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'UND_ERR_CONNECT_TIMEOUT',
+  ].includes((causa as { code?: string } | undefined)?.code ?? '');
+};
+
 /** Service Layer de SAP B1 a través del gateway UniversalBack. */
 @Injectable()
 export class ServiceLayerService {
@@ -112,6 +125,7 @@ export class ServiceLayerService {
       ?.replace(/\/$/, '');
     if (!base) throw new ServiceUnavailableException('SAP no está configurado');
     let respuesta: Response;
+    let texto: string;
     try {
       respuesta = await fetch(`${base}${ruta}`, {
         method: 'POST',
@@ -122,15 +136,20 @@ export class ServiceLayerService {
         },
         body: cuerpo ? JSON.stringify(cuerpo) : undefined,
       });
+      texto = await respuesta.text();
     } catch (error) {
       this.logger.error(
         `POST ${ruta}: sin respuesta de SAP · ${
           error instanceof Error ? error.name : 'error'
         }`,
       );
+      // Si la conexión se abrió y no hubo respuesta, SAP pudo crear la orden igual.
+      if (ruta.startsWith('/document/') && !sinConectar(error))
+        throw new ServiceUnavailableException(
+          'SAP no respondió a tiempo. Revisá en SAP si la orden se creó antes de reenviar',
+        );
       throw new ServiceUnavailableException('No se pudo conectar con SAP');
     }
-    const texto = await respuesta.text();
     let datos: unknown = null;
     try {
       datos = JSON.parse(texto);

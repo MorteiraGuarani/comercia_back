@@ -57,7 +57,10 @@ assert.equal(eventos, 3);
 
 assert.equal(esSinConexion(new ApiError(0, "sin red")), true);
 assert.equal(esSinConexion(new ApiError(503, "x", "UCHECK_SIN_CONEXION")), true);
+assert.equal(esSinConexion(new ApiError(500, "error interno")), true);
+assert.equal(esSinConexion(new ApiError(429, "límite")), true);
 assert.equal(esSinConexion(new ApiError(400, "fuera de radio")), false);
+assert.equal(esSinConexion(new ApiError(401, "sesión vencida")), false);
 
 // Primera entrada llega; la salida encuentra Ucheck caído: quedan la salida y la siguiente.
 respuestas.push({}, new ApiError(503, "Ucheck caído", "UCHECK_SIN_CONEXION"));
